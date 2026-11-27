@@ -36,6 +36,7 @@ import { MathRenderer } from '../common/MathRenderer';
 import { analyzeWeaknesses } from '../../services/ai/aiService';
 import { saveTestResult } from '../../services/storage/historyStore';
 import { downloadMockPaperPDF } from '../../utils/pdfExport';
+import { createWeakTopicDrill } from '../../services/exam/stageExamService';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -45,6 +46,7 @@ interface ResultsViewProps {
   test: MockTest;
   onRetake: () => void;
   onGoHome: () => void;
+  onStartDrill?: (drillTest: MockTest) => void;
 }
 
 export const ResultsView: React.FC<ResultsViewProps> = ({
@@ -52,10 +54,25 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   test,
   onRetake,
   onGoHome,
+  onStartDrill,
 }) => {
   const [filterMode, setFilterMode] = useState<'all' | 'correct' | 'incorrect' | 'unattempted'>('all');
   const [weaknesses, setWeaknesses] = useState<AIWeaknessFeedback[]>(result.weaknessReport || []);
   const [isLoadingAiTips, setIsLoadingAiTips] = useState<boolean>(false);
+  const [drillFeedback, setDrillFeedback] = useState<{ topic: string; message: string } | null>(null);
+
+  const handleLaunchDrill = (topic: string) => {
+    setDrillFeedback(null);
+    const res = createWeakTopicDrill(topic, test.examType);
+    if (res.success && res.test && onStartDrill) {
+      onStartDrill(res.test);
+    } else {
+      setDrillFeedback({
+        topic,
+        message: res.message || 'Unable to build practice drill for this topic.',
+      });
+    }
+  };
 
   // Trigger celebration confetti if cut-off is cleared or score >= 60%
   useEffect(() => {
@@ -451,6 +468,23 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 <div className="text-[11px] text-brand-700 dark:text-brand-300 font-medium bg-brand-50/70 dark:bg-brand-950/50 p-2.5 rounded-xl border border-brand-100 dark:border-brand-900/40">
                   💡 <strong>Action Tip:</strong> {item.actionAdvice}
                 </div>
+
+                {drillFeedback?.topic === item.topic && (
+                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+                    {drillFeedback.message}
+                  </div>
+                )}
+
+                {onStartDrill && (
+                  <button
+                    type="button"
+                    onClick={() => handleLaunchDrill(item.topic)}
+                    className="w-full mt-2 py-1.5 px-3 rounded-lg bg-[#5147da] hover:bg-[#4338ca] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    <Target className="w-3.5 h-3.5" />
+                    <span>Start 10-Question Drill on {item.topic}</span>
+                  </button>
+                )}
               </Card>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { HelpCircle, Sparkles, ShieldCheck } from 'lucide-react';
-import { Navbar } from './components/common/Navbar';
+import { HelpCircle, ShieldCheck } from 'lucide-react';
+import { Sidebar, NavigationView } from './components/common/Sidebar';
+import { TopHeader } from './components/common/TopHeader';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { ExamPortal } from './components/exam/ExamPortal';
 import { ResultsView } from './components/results/ResultsView';
@@ -11,6 +12,8 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ExamPatternView } from './components/syllabus/ExamPatternView';
 import { QuestionBankView } from './components/questionBank/QuestionBankView';
 import { PYQView } from './components/pyq/PYQView';
+import { DocumentImportPage } from './features/documentImport/DocumentImportPage';
+import { ProfileModal } from './components/profile/ProfileModal';
 import { Modal } from './components/ui/Modal';
 import { Button } from './components/ui/Button';
 import { Badge } from './components/ui/Badge';
@@ -27,21 +30,23 @@ import { createMockTestForStage } from './services/exam/stageExamService';
 
 export const App: React.FC = () => {
   // Navigation & Active Test State
-  const [currentView, setCurrentView] = useState<
-    'dashboard' | 'exam' | 'results' | 'history' | 'syllabus' | 'questionBank' | 'pyq'
-  >('dashboard');
+  const [currentView, setCurrentView] = useState<NavigationView>('dashboard');
   const [selectedExam, setSelectedExam] = useState<ExamCategory>('rrb_ntpc');
   const [activeTest, setActiveTest] = useState<MockTest | null>(null);
   const [activeResult, setActiveResult] = useState<TestResult | null>(null);
 
-  // Modals
+  // Mobile Drawer State
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+
+  // Modals State
   const [isGeneratorOpen, setIsGeneratorOpen] = useState<boolean>(false);
   const [generatorInitialExam, setGeneratorInitialExam] = useState<ExamCategory>('rrb_ntpc');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
+  const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
   const [confirmExam, setConfirmExam] = useState<ExamCategory | null>(null);
 
-  // User / Auth State (Login enforced)
+  // User / Auth State (Guest mode supported)
   const [userEmail, setUserEmail] = useState<string | null>(() => {
     return localStorage.getItem('mocktest_user_email');
   });
@@ -157,14 +162,12 @@ export const App: React.FC = () => {
   // Review a past result from history or dashboard
   const handleViewResult = (result: TestResult) => {
     setActiveResult(result);
-    // Find matching test structure or recreate minimal question set for solution review
     const found = PRELOADED_TESTS.find((t) => t.id === result.testId);
     if (found) {
       setActiveTest(found);
     } else if (activeTest && activeTest.id === result.testId) {
       // Keep existing active test
     } else {
-      // Use preserved testQuestions from result or fallback to exam preloaded questions
       const questions =
         result.testQuestions && result.testQuestions.length > 0
           ? result.testQuestions
@@ -188,76 +191,20 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleLogout = async () => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    localStorage.removeItem('mocktest_user_email');
+    setUserEmail(null);
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
-      {/* Universal Navbar (Hidden inside active ExamPortal for distraction-free exam simulation) */}
-      {currentView !== 'exam' && (
-        <Navbar
-          currentView={currentView}
-          onNavigate={(view) => setCurrentView(view)}
-          onOpenGenerator={() => {
-            setGeneratorInitialExam(selectedExam);
-            setIsGeneratorOpen(true);
-          }}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onOpenAuth={() => setIsAuthOpen(true)}
-          onLogout={async () => {
-            const supabase = getSupabaseClient();
-            if (supabase) {
-              await supabase.auth.signOut().catch(() => {});
-            }
-            localStorage.removeItem('mocktest_user_email');
-            setUserEmail(null);
-          }}
-          selectedExam={selectedExam}
-          onSelectExam={(exam) => setSelectedExam(exam)}
-          darkMode={darkMode}
-          onToggleDarkMode={() => setDarkMode(!darkMode)}
-          userEmail={userEmail || undefined}
-          isGuest={!userEmail}
-        />
-      )}
-
-      {/* Main View Container */}
-      <main className={`flex-1 ${currentView === 'exam' ? 'p-0' : 'max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6'}`}>
-        {currentView === 'dashboard' && (
-          <Dashboard
-            onStartPreloadedExam={(cat) => setConfirmExam(cat)}
-            onOpenGeneratorWithExam={handleOpenGeneratorWithExam}
-            onOpenGenerator={() => {
-              setGeneratorInitialExam(selectedExam);
-              setIsGeneratorOpen(true);
-            }}
-            onViewResult={handleViewResult}
-            onSelectStageForTest={handleSelectStageForTest}
-            onNavigate={(view) => setCurrentView(view)}
-            onStartPYQTest={handleStartTestFromBank}
-          />
-        )}
-
-        {currentView === 'pyq' && (
-          <PYQView
-            onStartTest={handleStartTestFromBank}
-            onSelectExam={(cat) => setSelectedExam(cat)}
-          />
-        )}
-
-        {currentView === 'history' && (
-          <HistoryView
-            onSelectResult={handleViewResult}
-            onBackToDashboard={() => setCurrentView('dashboard')}
-          />
-        )}
-
-        {currentView === 'syllabus' && (
-          <ExamPatternView onSelectStageForTest={handleSelectStageForTest} />
-        )}
-
-        {currentView === 'questionBank' && (
-          <QuestionBankView onStartTest={handleStartTestFromBank} />
-        )}
-
-        {currentView === 'exam' && activeTest && (
+    <div className="min-h-screen bg-[#f6f8fc] text-[#16203b] dark:bg-[#111827] dark:text-[#eff2ff] transition-colors duration-150">
+      {/* Distraction-Free Fullscreen Exam View (NO Sidebar, NO TopHeader) */}
+      {currentView === 'exam' && activeTest ? (
+        <main className="min-h-screen">
           <ExamPortal
             test={activeTest}
             userId={userEmail || undefined}
@@ -265,35 +212,98 @@ export const App: React.FC = () => {
             onFinishTest={handleFinishTest}
             onExitWithoutSubmit={() => setCurrentView('dashboard')}
           />
-        )}
-
-        {currentView === 'results' && activeResult && activeTest && (
-          <ResultsView
-            result={activeResult}
-            test={activeTest}
-            onRetake={() => {
-              setConfirmExam(activeTest.examType);
+        </main>
+      ) : (
+        /* Workspace Shell: Persistent Left Sidebar + Sticky Topbar + Content */
+        <div className="flex min-h-screen">
+          {/* Left Sidebar */}
+          <Sidebar
+            currentView={currentView}
+            onNavigate={(view) => setCurrentView(view)}
+            onOpenGenerator={() => {
+              setGeneratorInitialExam(selectedExam);
+              setIsGeneratorOpen(true);
             }}
-            onGoHome={() => setCurrentView('dashboard')}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            isOpenMobile={isMobileMenuOpen}
+            onCloseMobile={() => setIsMobileMenuOpen(false)}
           />
-        )}
-      </main>
 
-      {/* Footer (Hidden in exam mode) */}
-      {currentView !== 'exam' && (
-        <footer className="border-t border-navy-200/80 dark:border-navy-800 py-6 bg-white dark:bg-navy-950 transition-colors text-center text-xs text-navy-500 dark:text-navy-400 no-print mt-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-medium">
-              <span className="font-bold text-navy-900 dark:text-white">MockMaster AI</span>
-              <span>•</span>
-              <span>RRB NTPC, SSC CGL/CHSL, IBPS PO, WBPSC Exam Simulator</span>
-            </div>
-            <div className="text-navy-400 dark:text-navy-500 text-[11px] flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-mint-500"></span>
-              <span>Zero-Server Client-Side Engine • Free Serverless Architecture</span>
-            </div>
+          {/* Main Column */}
+          <div className="flex-1 flex flex-col min-w-0">
+            <TopHeader
+              onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+              darkMode={darkMode}
+              onToggleDarkMode={() => setDarkMode(!darkMode)}
+              userEmail={userEmail}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+              onLogout={handleLogout}
+            />
+
+            <main className="flex-1 max-w-[1300px] w-full mx-auto p-4 sm:p-6 lg:p-8">
+              {currentView === 'dashboard' && (
+                <Dashboard
+                  onStartPreloadedExam={(cat) => setConfirmExam(cat)}
+                  onOpenGeneratorWithExam={handleOpenGeneratorWithExam}
+                  onOpenGenerator={() => {
+                    setGeneratorInitialExam(selectedExam);
+                    setIsGeneratorOpen(true);
+                  }}
+                  onViewResult={handleViewResult}
+                  onSelectStageForTest={handleSelectStageForTest}
+                  onNavigate={(view) => setCurrentView(view)}
+                  onStartPYQTest={handleStartTestFromBank}
+                  userEmail={userEmail}
+                />
+              )}
+
+              {currentView === 'pyq' && (
+                <PYQView
+                  onStartTest={handleStartTestFromBank}
+                  onSelectExam={(cat) => setSelectedExam(cat)}
+                />
+              )}
+
+              {currentView === 'history' && (
+                <HistoryView
+                  onSelectResult={handleViewResult}
+                  onBackToDashboard={() => setCurrentView('dashboard')}
+                />
+              )}
+
+              {currentView === 'syllabus' && (
+                <ExamPatternView onSelectStageForTest={handleSelectStageForTest} />
+              )}
+
+              {currentView === 'questionBank' && (
+                <QuestionBankView onStartTest={handleStartTestFromBank} />
+              )}
+
+              {currentView === 'results' && activeResult && activeTest && (
+                <ResultsView
+                  result={activeResult}
+                  test={activeTest}
+                  onRetake={() => {
+                    setConfirmExam(activeTest.examType);
+                  }}
+                  onGoHome={() => setCurrentView('dashboard')}
+                  onStartDrill={(drillTest) => {
+                    setActiveTest(drillTest);
+                    setCurrentView('exam');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )}
+
+              {currentView === 'documentImport' && (
+                <DocumentImportPage
+                  onNavigateToQuestionBank={() => setCurrentView('questionBank')}
+                />
+              )}
+            </main>
           </div>
-        </footer>
+        </div>
       )}
 
       {/* Confirmation Modal before starting test */}
@@ -303,19 +313,21 @@ export const App: React.FC = () => {
         maxWidth="md"
         title={
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400">
+            <div className="p-2 rounded-xl bg-[#f0edff] dark:bg-[#302e54] text-[#5147da] dark:text-[#938afa]">
               <HelpCircle className="w-5 h-5" />
             </div>
-            <span>Start {confirmExam ? EXAM_CONFIGS.find((c) => c.id === confirmExam)?.shortName : ''} Mock Test?</span>
+            <span>
+              Start {confirmExam ? EXAM_CONFIGS.find((c) => c.id === confirmExam)?.shortName : ''} Mock Test?
+            </span>
           </div>
         }
         description="Review test parameters before entering the distraction-free exam portal."
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-navy-50 dark:bg-navy-850/60 border border-navy-200 dark:border-navy-800 text-xs text-navy-700 dark:text-navy-300 space-y-2.5">
+          <div className="p-4 rounded-2xl bg-[#f2f4fa] dark:bg-[#26344a] border border-[#e8ecf4] dark:border-[#2e3c52] text-xs text-[#16203b] dark:text-[#eff2ff] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-navy-500 dark:text-navy-400">Duration Limit:</span>
-              <span className="font-bold text-navy-900 dark:text-white">
+              <span className="text-[#8490a9] dark:text-[#99a9c2]">Duration Limit:</span>
+              <span className="font-bold text-[#16203b] dark:text-[#eff2ff]">
                 {confirmExam
                   ? PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.durationMinutes ||
                     EXAM_CONFIGS.find((c) => c.id === confirmExam)?.durationMinutes || 60
@@ -323,8 +335,8 @@ export const App: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-navy-500 dark:text-navy-400">Total Questions:</span>
-              <span className="font-bold text-navy-900 dark:text-white">
+              <span className="text-[#8490a9] dark:text-[#99a9c2]">Total Questions:</span>
+              <span className="font-bold text-[#16203b] dark:text-[#eff2ff]">
                 {confirmExam
                   ? PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.questions.length ||
                     getBankQuestions({ examSlug: confirmExam || '' }).length || 10
@@ -332,20 +344,20 @@ export const App: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-navy-500 dark:text-navy-400">Marking Scheme:</span>
-              <span className="font-bold text-navy-900 dark:text-white">
+              <span className="text-[#8490a9] dark:text-[#99a9c2]">Marking Scheme:</span>
+              <span className="font-bold text-[#16203b] dark:text-[#eff2ff]">
                 +{confirmExam ? EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1 : 1} Correct &bull; -{confirmExam ? (((EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1) * (EXAM_CONFIGS.find((c) => c.id === confirmExam)?.negativeMarkRatio || 0.25)).toFixed(2)) : '0.25'} Negative
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-navy-500 dark:text-navy-400">Attempt Recovery:</span>
+              <span className="text-[#8490a9] dark:text-[#99a9c2]">Attempt Recovery:</span>
               <Badge variant="mint" size="xs" dot>
                 Authoritative Resume Active
               </Badge>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-navy-100 dark:border-navy-800">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#e8ecf4] dark:border-[#2e3c52]">
             <Button
               variant="outline"
               size="sm"
@@ -369,7 +381,7 @@ export const App: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Generator Modal */}
+      {/* Generator Modal (Untouched, Frozen Baseline Preserved) */}
       <ExamGeneratorModal
         isOpen={isGeneratorOpen}
         onClose={() => setIsGeneratorOpen(false)}
@@ -388,10 +400,17 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Auth Modal (Enforced if not logged in) */}
+      {/* Candidate Profile Modal */}
+      <ProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        userEmail={userEmail}
+      />
+
+      {/* Auth Modal */}
       <AuthModal
-        isOpen={isAuthOpen || !userEmail}
-        canClose={!!userEmail}
+        isOpen={isAuthOpen}
+        canClose={true}
         onClose={() => setIsAuthOpen(false)}
         onLoginSuccess={(email) => {
           setUserEmail(email);

@@ -128,3 +128,78 @@ export function createMockTestForStage(
     isAiGenerated: false,
   };
 }
+
+/**
+ * Creates a focused 10-question practice drill targeting a specific weak topic
+ * identified in candidate test analytics.
+ * Strictly verifies question pool count: if fewer than 5 questions exist for this topic,
+ * rejects arbitrary unrelated fallback questions and reports truthful pool count.
+ */
+export function createWeakTopicDrill(
+  topicName: string,
+  examCategory: ExamCategory = 'rrb_ntpc',
+  targetCount: number = 10
+): { success: boolean; test?: MockTest; message?: string; count?: number } {
+  const normTopic = topicName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const allBank = getBankQuestions();
+
+  // Find matching bank questions by topic, subject, or question text keyword
+  const matching = allBank.filter((bq) => {
+    const qTopic = (bq.topicSlug || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const qSubject = (bq.subjectSlug || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const qText = (bq.questionText || '').toLowerCase();
+    const tWord = topicName.toLowerCase();
+    return (
+      qTopic.includes(normTopic) ||
+      normTopic.includes(qTopic) ||
+      qSubject.includes(normTopic) ||
+      qText.includes(tWord)
+    );
+  });
+
+  // Strict check: if fewer than 5 questions exist for this topic, do NOT fallback to random/unrelated questions!
+  if (matching.length < 5) {
+    return {
+      success: false,
+      count: matching.length,
+      message: `Only ${matching.length} questions available for "${topicName}". Add or import at least 5 questions in this topic to launch a focused drill.`,
+    };
+  }
+
+  const selected = matching.slice(0, targetCount);
+  const questions: Question[] = selected.map((bq, idx) => ({
+    id: `drill-${idx + 1}-${bq.id}`,
+    section: topicName,
+    questionText: bq.questionText,
+    options: [
+      bq.options[0] || 'Option A',
+      bq.options[1] || 'Option B',
+      bq.options[2] || 'Option C',
+      bq.options[3] || 'Option D',
+    ],
+    correctAnswer: (bq.correctAnswer >= 0 && bq.correctAnswer <= 3
+      ? bq.correctAnswer
+      : 0) as 0 | 1 | 2 | 3,
+    explanation: bq.explanation || `Solution and concept explanation for ${topicName}.`,
+    difficulty: (bq.difficulty?.toLowerCase() as any) || 'medium',
+    topic: topicName,
+  }));
+
+  const test: MockTest = {
+    id: `drill-${Date.now()}`,
+    title: `Targeted Drill: ${topicName}`,
+    examType: examCategory,
+    description: `Focused 10-question weak-topic drill to reinforce accuracy and concept mastery in ${topicName}.`,
+    durationMinutes: Math.max(10, Math.round(questions.length * 1.5)),
+    totalMarks: questions.length,
+    marksPerQuestion: 1,
+    negativeMark: 0.25,
+    sections: [topicName],
+    questions,
+    createdAt: new Date().toISOString(),
+    isAiGenerated: false,
+  };
+
+  return { success: true, test };
+}
+
