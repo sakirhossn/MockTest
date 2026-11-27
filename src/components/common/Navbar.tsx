@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ExamCategory } from '../../types/exam';
 import { EXAM_CONFIGS } from '../../data/mockExams';
+import { getSupabaseClient } from '../../services/supabase/supabaseClient';
 
 interface NavbarProps {
   currentView: 'dashboard' | 'exam' | 'results' | 'history' | 'syllabus' | 'questionBank' | 'pyq';
@@ -258,6 +259,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenAuth}
               className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 transition"
+              title={
+                userEmail
+                  ? Boolean(getSupabaseClient() && localStorage.getItem('mocktest_is_demo_mode') === 'false')
+                    ? 'Connected with Supabase Cloud'
+                    : 'Local Demo Account (No cloud sync)'
+                  : 'Sign In / Local Profile'
+              }
             >
               <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white text-[11px] font-bold">
                 {userEmail ? userEmail.charAt(0).toUpperCase() : 'U'}
@@ -265,6 +273,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden md:inline max-w-[90px] truncate">
                 {userEmail || 'Profile'}
               </span>
+              {userEmail && (
+                <span
+                  className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ${
+                    Boolean(getSupabaseClient() && localStorage.getItem('mocktest_is_demo_mode') === 'false')
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  }`}
+                >
+                  {Boolean(getSupabaseClient() && localStorage.getItem('mocktest_is_demo_mode') === 'false')
+                    ? 'Cloud'
+                    : 'Demo'}
+                </span>
+              )}
             </button>
             {userEmail && onLogout && (
               <button

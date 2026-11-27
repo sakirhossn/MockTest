@@ -40,25 +40,61 @@
   @apply relative flex items-center justify-center font-semibold text-xs sm:text-sm rounded transition-all duration-150 select-none shadow-sm;
 }
 
-/* KaTeX custom overrides for clean embedding */
+/* KaTeX custom overrides for clean embedding & mobile protection */
 .katex-display {
   margin: 0.75em 0 !important;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 4px 0;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 .katex {
   font-size: 1.08em;
+  max-width: 100%;
+}
+
+/* Touch targets: 44px minimum touch height on mobile buttons and inputs */
+@media (max-width: 640px) {
+  button:not(.compact-btn), 
+  input[type="radio"] + label,
+  select {
+    min-height: 44px;
+  }
+}
+
+/* Respect user's motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Print friendly rules */
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
 @media print {
-  header, nav, footer, .no-print {
+  header, nav, footer, .no-print, aside {
     display: none !important;
   }
   body {
     background: white !important;
     color: black !important;
+    font-size: 12pt;
+  }
+  .avoid-break, .question-block, tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .page-break {
+    page-break-before: always;
+    break-before: page;
   }
 }

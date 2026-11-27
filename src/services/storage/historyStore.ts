@@ -1,95 +1,65 @@
 import { TestResult } from '../../types/exam';
 import { getSupabaseClient } from '../supabase/supabaseClient';
 
-const STORAGE_KEY_RESULTS = 'mocktest_user_results';
-const STORAGE_KEY_BOOKMARKS = 'mocktest_bookmarks';
+const LEGACY_STORAGE_KEY_RESULTS = 'mocktest_user_results';
 
-// Initial sample test result to showcase rich analytics if no test has been taken yet
-const SEED_RESULTS: TestResult[] = [
-  {
-    id: 'seed-result-1',
-    testId: 'rrb-ntpc-test-1',
-    testTitle: 'RRB NTPC CBT-1 All-India Live Mock Test',
-    examType: 'rrb_ntpc',
-    completedAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-    timeTakenSeconds: 740,
-    totalQuestions: 10,
-    attemptedCount: 9,
-    correctCount: 8,
-    incorrectCount: 1,
-    unattemptedCount: 1,
-    markedCount: 2,
-    totalScore: 7.67,
-    maxScore: 10,
-    percentage: 76.7,
-    accuracy: 88.9,
-    cutoffs: { general: 7.35, obc: 6.82, sc: 6.14, st: 5.48 },
-    clearedCutoff: true,
-    sectionBreakdown: [
-      {
-        sectionName: 'General Awareness',
-        totalQuestions: 3,
-        attempted: 3,
-        correct: 3,
-        incorrect: 0,
-        unattempted: 0,
-        score: 3,
-        accuracy: 100,
-        timeSpentSeconds: 120,
-      },
-      {
-        sectionName: 'Mathematics',
-        totalQuestions: 3,
-        attempted: 3,
-        correct: 2,
-        incorrect: 1,
-        unattempted: 0,
-        score: 1.67,
-        accuracy: 66.7,
-        timeSpentSeconds: 340,
-      },
-      {
-        sectionName: 'General Intelligence & Reasoning',
-        totalQuestions: 4,
-        attempted: 3,
-        correct: 3,
-        incorrect: 0,
-        unattempted: 1,
-        score: 3,
-        accuracy: 100,
-        timeSpentSeconds: 280,
-      },
-    ],
-    userAnswers: {},
-    weaknessReport: [
-      {
-        topic: 'Mathematics - Ratio and Proportion',
-        issueDescription: 'Calculation delay in multi-variable simplification.',
-        actionAdvice: 'Practice fractional shortcut techniques for $a:b:c$ combining.',
-        severity: 'medium',
-      },
-    ],
-    speedPerQuestion: [
-      { questionId: 'rrb-q1', seconds: 35, isCorrect: true },
-      { questionId: 'rrb-q2', seconds: 45, isCorrect: true },
-      { questionId: 'rrb-q3', seconds: 40, isCorrect: true },
-      { questionId: 'rrb-q4', seconds: 95, isCorrect: true },
-      { questionId: 'rrb-q5', seconds: 135, isCorrect: false },
-      { questionId: 'rrb-q6', seconds: 110, isCorrect: true },
-      { questionId: 'rrb-q7', seconds: 45, isCorrect: true },
-      { questionId: 'rrb-q8', seconds: 75, isCorrect: true },
-      { questionId: 'rrb-q9', seconds: 160, isCorrect: true },
-    ],
-  },
-];
+/**
+ * Returns the current active user ID or 'guest'
+ */
+export function getActiveUserIdentifier(overrideId?: string): string {
+  if (overrideId && overrideId.trim()) {
+    return overrideId.trim().toLowerCase().replace(/[^a-z0-9_@.-]/g, '_');
+  }
+  try {
+    const email = localStorage.getItem('mocktest_user_email');
+    if (email && email.trim()) {
+      return email.trim().toLowerCase().replace(/[^a-z0-9_@.-]/g, '_');
+    }
+  } catch {}
+  return 'guest';
+}
 
-export async function saveTestResult(result: TestResult): Promise<void> {
-  // 1. Save to local storage
-  const current = getLocalResults();
+function getResultsStorageKey(userId?: string): string {
+  const uid = getActiveUserIdentifier(userId);
+  return `mocktest_user_results_${uid}`;
+}
+
+function getDeletedResultsKey(userId?: string): string {
+  const uid = getActiveUserIdentifier(userId);
+  return `mocktest_deleted_results_${uid}`;
+}
+
+function getDeletedResultIds(userId?: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(getDeletedResultsKey(userId));
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markResultDeleted(id: string, userId?: string): void {
+  try {
+    const set = getDeletedResultIds(userId);
+    set.add(id);
+    localStorage.setItem(getDeletedResultsKey(userId), JSON.stringify(Array.from(set)));
+  } catch (err) {
+    console.warn('Failed to record result deletion tombstone', err);
+  }
+}
+
+/**
+ * Saves a completed test result into namespaced local storage and Supabase if authenticated.
+ */
+export async function saveTestResult(result: TestResult, userId?: string): Promise<void> {
+  const currentKey = getResultsStorageKey(userId);
+  const current = getLocalResults(userId);
   const updated = [result, ...current.filter((r) => r.id !== result.id)];
-  localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(updated));
+  localStorage.setItem(currentKey, JSON.stringify(updated));
 
-  // 2. Try saving to Supabase if connected and user is logged in
+  // Try saving to Supabase if connected and user is logged into real Supabase session
   try {
     const supabase = getSupabaseClient();
     if (supabase) {
@@ -118,28 +88,54 @@ export async function saveTestResult(result: TestResult): Promise<void> {
   }
 }
 
-export function getLocalResults(): TestResult[] {
-  const raw = localStorage.getItem(STORAGE_KEY_RESULTS);
-  if (raw === null) {
-    localStorage.setItem(STORAGE_KEY_RESULTS, '[]');
-    return [];
+/**
+ * Retrieves results for current user with backward-compatible migration from legacy key.
+ */
+export function getLocalResults(userId?: string): TestResult[] {
+  const currentKey = getResultsStorageKey(userId);
+  const raw = localStorage.getItem(currentKey);
+
+  if (raw !== null) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    return [];
+
+  // Backward-compatible migration: Check if legacy un-namespaced key exists
+  const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY_RESULTS);
+  if (legacyRaw !== null) {
+    try {
+      const legacyParsed: TestResult[] = JSON.parse(legacyRaw);
+      if (Array.isArray(legacyParsed) && legacyParsed.length > 0) {
+        // Migrate to current user's namespace
+        localStorage.setItem(currentKey, JSON.stringify(legacyParsed));
+        return legacyParsed;
+      }
+    } catch {}
   }
+
+  localStorage.setItem(currentKey, '[]');
+  return [];
 }
 
-export function clearTestHistory(): void {
-  localStorage.setItem(STORAGE_KEY_RESULTS, '[]');
+export function clearTestHistory(userId?: string): void {
+  const currentKey = getResultsStorageKey(userId);
+  const results = getLocalResults(userId);
+  results.forEach((r) => markResultDeleted(r.id, userId));
+  localStorage.setItem(currentKey, '[]');
 }
 
-export function deleteTestResult(id: string): void {
-  const current = getLocalResults();
+export function deleteTestResult(id: string, userId?: string): void {
+  const currentKey = getResultsStorageKey(userId);
+  const current = getLocalResults(userId);
   const updated = current.filter((r) => r.id !== id);
-  localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(updated));
+  localStorage.setItem(currentKey, JSON.stringify(updated));
+
+  // Record tombstone so cloud sync never resurrects this deleted test
+  markResultDeleted(id, userId);
 
   const supabase = getSupabaseClient();
   if (supabase) {
@@ -149,21 +145,24 @@ export function deleteTestResult(id: string): void {
 
 /**
  * Synchronize test results bidirectionally with Supabase Cloud
- * 1. Pulls all cloud tests belonging to current user and merges into local storage
- * 2. Pushes any local test results that are missing in the cloud up to Supabase
+ * Respects deletion tombstones and isolates guest vs authenticated data.
  */
-export async function syncCloudTestResults(): Promise<TestResult[]> {
+export async function syncCloudTestResults(userId?: string): Promise<TestResult[]> {
   const supabase = getSupabaseClient();
-  if (!supabase) return getLocalResults();
+  const local = getLocalResults(userId);
+  if (!supabase) return local;
 
   try {
     const {
       data: { user },
+      error: userErr,
     } = await supabase.auth.getUser();
 
-    if (!user) return getLocalResults();
+    if (!user || userErr) return local;
 
-    // Fetch tests from Supabase
+    const deletedIds = getDeletedResultIds(userId);
+
+    // Fetch tests from Supabase for this authenticated user
     const { data, error } = await supabase
       .from('test_results')
       .select('*')
@@ -172,61 +171,56 @@ export async function syncCloudTestResults(): Promise<TestResult[]> {
 
     if (error) {
       console.warn('Supabase test_results fetch error:', error);
-      return getLocalResults();
+      return local;
     }
 
     if (data && Array.isArray(data)) {
-      const cloudResults: TestResult[] = data.map((row: any) => {
+      const cloudResults: TestResult[] = [];
+      const cloudIdsToDelete: string[] = [];
+
+      data.forEach((row: any) => {
+        if (deletedIds.has(row.id)) {
+          // User deleted this locally: propagate deletion to cloud!
+          cloudIdsToDelete.push(row.id);
+          return;
+        }
+
         if (row.result_data && typeof row.result_data === 'object') {
-          return {
+          cloudResults.push({
             ...row.result_data,
             id: row.id || row.result_data.id,
             completedAt: row.completed_at || row.result_data.completedAt,
-          };
+          });
         }
-        return {
-          id: row.id,
-          testId: row.id,
-          testTitle: row.test_title || 'Mock Test',
-          examType: row.exam_type || 'rrb_ntpc',
-          completedAt: row.completed_at || new Date().toISOString(),
-          timeTakenSeconds: row.time_taken_seconds || 0,
-          totalQuestions: row.total_questions || 10,
-          attemptedCount: row.attempted_count || 0,
-          correctCount: row.correct_count || 0,
-          incorrectCount: row.incorrect_count || 0,
-          unattemptedCount: 0,
-          markedCount: 0,
-          totalScore: row.total_score || 0,
-          maxScore: row.max_score || 10,
-          percentage: row.percentage || 0,
-          accuracy: row.accuracy || 0,
-          cutoffs: { general: 0, obc: 0, sc: 0, st: 0 },
-          clearedCutoff: !!row.cleared_cutoff,
-          sectionBreakdown: [],
-          userAnswers: {},
-          weaknessReport: [],
-          speedPerQuestion: [],
-        };
       });
 
-      // Merge cloud and local results
-      const local = getLocalResults();
-      const map = new Map<string, TestResult>();
+      // Purge remotely deleted items
+      if (cloudIdsToDelete.length > 0) {
+        for (const delId of cloudIdsToDelete) {
+          Promise.resolve(supabase.from('test_results').delete().eq('id', delId)).catch(() => {});
+        }
+      }
 
-      local.forEach((r) => map.set(r.id, r));
-      cloudResults.forEach((r) => map.set(r.id, r));
+      // Merge cloud and local results without resurrecting deleted items
+      const map = new Map<string, TestResult>();
+      local.forEach((r) => {
+        if (!deletedIds.has(r.id)) map.set(r.id, r);
+      });
+      cloudResults.forEach((r) => {
+        if (!deletedIds.has(r.id)) map.set(r.id, r);
+      });
 
       const merged = Array.from(map.values()).sort(
         (a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime()
       );
 
-      localStorage.setItem(STORAGE_KEY_RESULTS, JSON.stringify(merged));
+      const currentKey = getResultsStorageKey(userId);
+      localStorage.setItem(currentKey, JSON.stringify(merged));
 
-      // Push any local tests missing in cloud
-      const cloudIds = new Set(data.map((row: any) => row.id));
+      // Push only local tests created under this user ID that are missing in cloud
+      const cloudExistingIds = new Set(data.map((row: any) => row.id));
       for (const r of local) {
-        if (!cloudIds.has(r.id)) {
+        if (!cloudExistingIds.has(r.id) && !deletedIds.has(r.id)) {
           await supabase.from('test_results').upsert({
             id: r.id,
             user_id: user.id,
@@ -249,7 +243,7 @@ export async function syncCloudTestResults(): Promise<TestResult[]> {
     console.warn('Error during syncCloudTestResults:', err);
   }
 
-  return getLocalResults();
+  return local;
 }
 
 export interface AggregatedStats {
@@ -288,7 +282,6 @@ export function calculateAggregatedStats(results: TestResult[]): AggregatedStats
     results.reduce((acc, r) => acc + r.timeTakenSeconds, 0) / 60
   );
 
-  // Subject-wise grouping
   const subjectMap: Record<string, { correct: number; total: number }> = {};
   let totalSpeedSeconds = 0;
   let totalSpeedCount = 0;

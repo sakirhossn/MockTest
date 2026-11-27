@@ -131,6 +131,8 @@ export interface TestResult {
   percentage: number;
   accuracy: number;
   cutoffs: ExamCutoff;
+  scaledCutoff?: number;
+  fullCutoff?: number;
   clearedCutoff: boolean;
   sectionBreakdown: SectionBreakdown[];
   userAnswers: Record<string, UserAnswerState>;

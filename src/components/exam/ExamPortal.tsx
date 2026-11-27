@@ -22,10 +22,16 @@ import { MockTest, UserAnswerState, QuestionStatus, TestResult, SectionBreakdown
 import { MathRenderer } from '../common/MathRenderer';
 import { EXAM_CONFIGS } from '../../data/mockExams';
 import { downloadMockPaperPDF } from '../../utils/pdfExport';
+import {
+  getActiveAttempt,
+  saveActiveAttempt,
+  clearActiveAttempt,
+} from '../../services/storage/attemptStore';
 
 interface ExamPortalProps {
   test: MockTest;
   candidateName?: string;
+  userId?: string;
   onFinishTest: (result: TestResult) => void;
   onExitWithoutSubmit: () => void;
 }
@@ -33,59 +39,120 @@ interface ExamPortalProps {
 export const ExamPortal: React.FC<ExamPortalProps> = ({
   test,
   candidateName = 'Aspirant (General Category)',
+  userId,
   onFinishTest,
   onExitWithoutSubmit,
 }) => {
-  // Navigation & Question State
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [activeSection, setActiveSection] = useState<string>(test.sections[0] || 'Section 1');
-  const [userAnswers, setUserAnswers] = useState<Record<string, UserAnswerState>>({});
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const effectiveUserId = (userId || candidateName || 'guest')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_');
 
-  // Timer State (in seconds)
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(test.durationMinutes * 60);
-  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState<boolean>(false);
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
-
-  // UI preferences
-  const [fontSizeLevel, setFontSizeLevel] = useState<'normal' | 'large' | 'xlarge'>('normal');
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-
-  // Time tracking per question
-  const questionStartTimeRef = useRef<number>(Date.now());
-  const questionTimesRef = useRef<Record<string, number>>({});
-
-  const currentQuestion = test.questions[currentIndex];
-  const examConfig = EXAM_CONFIGS.find((c) => c.id === test.examType) || EXAM_CONFIGS[0];
-
-  // Initialize answer states on mount
-  useEffect(() => {
-    const initial: Record<string, UserAnswerState> = {};
+  // Attempt Rehydration / Initialization
+  const [attemptState] = useState(() => {
+    const existing = getActiveAttempt(test.id, effectiveUserId);
+    const now = Date.now();
+    if (existing && existing.deadlineAt > now) {
+      return {
+        isRehydrated: true,
+        startTime: existing.startTime,
+        deadlineAt: existing.deadlineAt,
+        initialIndex: Math.min(existing.currentIndex, test.questions.length - 1),
+        initialAnswers: existing.userAnswers,
+        initialSelected: existing.selectedOption,
+        initialTimes: existing.questionTimes,
+        initialSecondsRemaining: Math.max(0, Math.round((existing.deadlineAt - now) / 1000)),
+      };
+    }
+    const startTime = now;
+    const deadlineAt = now + test.durationMinutes * 60 * 1000;
+    const initialAns: Record<string, UserAnswerState> = {};
     test.questions.forEach((q, idx) => {
-      initial[q.id] = {
+      initialAns[q.id] = {
         questionId: q.id,
         selectedOption: null,
         status: idx === 0 ? 'not_answered' : 'not_visited',
         timeSpentSeconds: 0,
       };
     });
-    setUserAnswers(initial);
-  }, [test]);
+    return {
+      isRehydrated: false,
+      startTime,
+      deadlineAt,
+      initialIndex: 0,
+      initialAnswers: initialAns,
+      initialSelected: null,
+      initialTimes: {},
+      initialSecondsRemaining: test.durationMinutes * 60,
+    };
+  });
 
-  // Main countdown clock timer
+  // Navigation & Question State
+  const [currentIndex, setCurrentIndex] = useState<number>(attemptState.initialIndex);
+  const [activeSection, setActiveSection] = useState<string>(
+    test.questions[attemptState.initialIndex]?.section || test.sections[0] || 'Section 1'
+  );
+  const [userAnswers, setUserAnswers] = useState<Record<string, UserAnswerState>>(attemptState.initialAnswers);
+  const [selectedOption, setSelectedOption] = useState<number | null>(attemptState.initialSelected);
+
+  // Timer State (in seconds)
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(attemptState.initialSecondsRemaining);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState<boolean>(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+  const [rehydratedNotice, setRehydratedNotice] = useState<boolean>(attemptState.isRehydrated);
+
+  // UI preferences
+  const [fontSizeLevel, setFontSizeLevel] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+
+  // Authoritative refs to eliminate stale closures and race conditions
+  const startTimeRef = useRef<number>(attemptState.startTime);
+  const deadlineAtRef = useRef<number>(attemptState.deadlineAt);
+  const isSubmittingRef = useRef<boolean>(false);
+  const latestAnswersRef = useRef<Record<string, UserAnswerState>>(attemptState.initialAnswers);
+  const selectedOptionRef = useRef<number | null>(attemptState.initialSelected);
+  const currentIndexRef = useRef<number>(attemptState.initialIndex);
+  const questionStartTimeRef = useRef<number>(Date.now());
+  const questionTimesRef = useRef<Record<string, number>>(attemptState.initialTimes);
+
+  const currentQuestion = test.questions[currentIndex];
+  const examConfig = EXAM_CONFIGS.find((c) => c.id === test.examType) || EXAM_CONFIGS[0];
+
+  // Keep selectedOptionRef and currentIndexRef in sync
   useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleFinalSubmit(); // Auto-submit when time expires!
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    selectedOptionRef.current = selectedOption;
+  }, [selectedOption]);
 
-    return () => clearInterval(timer);
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+
+  // Robust Countdown Timer based on authoritative deadlineAt
+  useEffect(() => {
+    const checkTimer = () => {
+      if (isSubmittingRef.current) return;
+      const now = Date.now();
+      const remaining = Math.max(0, Math.round((deadlineAtRef.current - now) / 1000));
+      setSecondsRemaining(remaining);
+      if (remaining <= 0) {
+        handleFinalSubmit('timeout');
+      }
+    };
+
+    const timer = setInterval(checkTimer, 1000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   // Sync selectedOption when moving between questions
@@ -100,18 +167,22 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
     }
     questionStartTimeRef.current = Date.now();
 
-    const currentAnswer = userAnswers[currentQuestion.id];
-    setSelectedOption(currentAnswer?.selectedOption ?? null);
+    const currentAnswer = latestAnswersRef.current[currentQuestion.id];
+    const newSelected = currentAnswer?.selectedOption ?? null;
+    setSelectedOption(newSelected);
+    selectedOptionRef.current = newSelected;
 
     // If previously not_visited, transition to not_answered
     if (currentAnswer && currentAnswer.status === 'not_visited') {
-      setUserAnswers((prev) => ({
-        ...prev,
+      const updated = {
+        ...latestAnswersRef.current,
         [currentQuestion.id]: {
-          ...prev[currentQuestion.id],
-          status: 'not_answered',
+          ...latestAnswersRef.current[currentQuestion.id],
+          status: 'not_answered' as QuestionStatus,
         },
-      }));
+      };
+      latestAnswersRef.current = updated;
+      setUserAnswers(updated);
     }
 
     // Auto switch section tab if question belongs to different section
@@ -140,21 +211,58 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
     answeredMarked: Object.values(userAnswers).filter((a) => a.status === 'answered_and_marked').length,
   };
 
+  // Helper to persist current attempt progress
+  const persistAttempt = (
+    nextIndex: number,
+    updatedAnswers: Record<string, UserAnswerState>,
+    nextSelectedOption: number | null
+  ) => {
+    saveActiveAttempt({
+      attemptId: test.id,
+      testId: test.id,
+      userId: effectiveUserId,
+      test,
+      startTime: startTimeRef.current,
+      deadlineAt: deadlineAtRef.current,
+      currentIndex: nextIndex,
+      userAnswers: updatedAnswers,
+      selectedOption: nextSelectedOption,
+      questionTimes: questionTimesRef.current,
+      lastUpdated: Date.now(),
+    });
+  };
+
   // Action: Save & Next
   const handleSaveAndNext = () => {
-    if (!currentQuestion) return;
+    if (isSubmittingRef.current || !currentQuestion) return;
 
-    const newStatus: QuestionStatus = selectedOption !== null ? 'answered' : 'not_answered';
+    const currentOpt = selectedOptionRef.current;
+    const newStatus: QuestionStatus = currentOpt !== null ? 'answered' : 'not_answered';
 
-    setUserAnswers((prev) => ({
-      ...prev,
+    // Record elapsed time on this question
+    const elapsedNow = Math.max(0, Math.round((Date.now() - questionStartTimeRef.current) / 1000));
+    questionTimesRef.current[currentQuestion.id] =
+      (questionTimesRef.current[currentQuestion.id] || 0) + elapsedNow;
+    questionStartTimeRef.current = Date.now();
+
+    const updated = {
+      ...latestAnswersRef.current,
       [currentQuestion.id]: {
         questionId: currentQuestion.id,
-        selectedOption,
+        selectedOption: currentOpt,
         status: newStatus,
         timeSpentSeconds: questionTimesRef.current[currentQuestion.id] || 0,
       },
-    }));
+    };
+    latestAnswersRef.current = updated;
+    setUserAnswers(updated);
+
+    const nextIndex = currentIndex < test.questions.length - 1 ? currentIndex + 1 : currentIndex;
+    const nextSelected = nextIndex !== currentIndex
+      ? (updated[test.questions[nextIndex]?.id]?.selectedOption ?? null)
+      : currentOpt;
+
+    persistAttempt(nextIndex, updated, nextSelected);
 
     if (currentIndex < test.questions.length - 1) {
       setCurrentIndex((i) => i + 1);
@@ -163,20 +271,35 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
 
   // Action: Mark for Review & Next
   const handleMarkForReviewAndNext = () => {
-    if (!currentQuestion) return;
+    if (isSubmittingRef.current || !currentQuestion) return;
 
+    const currentOpt = selectedOptionRef.current;
     const newStatus: QuestionStatus =
-      selectedOption !== null ? 'answered_and_marked' : 'marked';
+      currentOpt !== null ? 'answered_and_marked' : 'marked';
 
-    setUserAnswers((prev) => ({
-      ...prev,
+    const elapsedNow = Math.max(0, Math.round((Date.now() - questionStartTimeRef.current) / 1000));
+    questionTimesRef.current[currentQuestion.id] =
+      (questionTimesRef.current[currentQuestion.id] || 0) + elapsedNow;
+    questionStartTimeRef.current = Date.now();
+
+    const updated = {
+      ...latestAnswersRef.current,
       [currentQuestion.id]: {
         questionId: currentQuestion.id,
-        selectedOption,
+        selectedOption: currentOpt,
         status: newStatus,
         timeSpentSeconds: questionTimesRef.current[currentQuestion.id] || 0,
       },
-    }));
+    };
+    latestAnswersRef.current = updated;
+    setUserAnswers(updated);
+
+    const nextIndex = currentIndex < test.questions.length - 1 ? currentIndex + 1 : currentIndex;
+    const nextSelected = nextIndex !== currentIndex
+      ? (updated[test.questions[nextIndex]?.id]?.selectedOption ?? null)
+      : currentOpt;
+
+    persistAttempt(nextIndex, updated, nextSelected);
 
     if (currentIndex < test.questions.length - 1) {
       setCurrentIndex((i) => i + 1);
@@ -185,20 +308,26 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
 
   // Action: Clear Response
   const handleClearResponse = () => {
-    if (!currentQuestion) return;
+    if (isSubmittingRef.current || !currentQuestion) return;
     setSelectedOption(null);
-    setUserAnswers((prev) => ({
-      ...prev,
+    selectedOptionRef.current = null;
+
+    const updated = {
+      ...latestAnswersRef.current,
       [currentQuestion.id]: {
-        ...prev[currentQuestion.id],
+        ...latestAnswersRef.current[currentQuestion.id],
         selectedOption: null,
-        status: 'not_answered',
+        status: 'not_answered' as QuestionStatus,
       },
-    }));
+    };
+    latestAnswersRef.current = updated;
+    setUserAnswers(updated);
+    persistAttempt(currentIndex, updated, null);
   };
 
   // Action: Jump to Question from Palette
   const handleJumpToQuestion = (index: number) => {
+    if (isSubmittingRef.current) return;
     setCurrentIndex(index);
     setIsMobileDrawerOpen(false);
   };
@@ -223,10 +352,41 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
     }
   };
 
-  // Action: Final Evaluation and Submission
-  const handleFinalSubmit = () => {
-    // Record final time spent
-    const totalElapsedSeconds = test.durationMinutes * 60 - secondsRemaining;
+  // Action: Final Evaluation and Submission (Idempotent & Stale-Proof)
+  const handleFinalSubmit = (reason: 'timeout' | 'manual' = 'manual') => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    setIsSubmitModalOpen(false);
+
+    // Commit any active elapsed time on the current question
+    const elapsedNow = Math.max(0, Math.round((Date.now() - questionStartTimeRef.current) / 1000));
+    if (currentQuestion) {
+      questionTimesRef.current[currentQuestion.id] =
+        (questionTimesRef.current[currentQuestion.id] || 0) + elapsedNow;
+    }
+
+    // Flush current question's unsubmitted selected option if present
+    const finalAnswers: Record<string, UserAnswerState> = { ...latestAnswersRef.current };
+    if (currentQuestion && selectedOptionRef.current !== null) {
+      const prev = finalAnswers[currentQuestion.id];
+      const newStatus: QuestionStatus =
+        prev?.status === 'marked' || prev?.status === 'answered_and_marked'
+          ? 'answered_and_marked'
+          : 'answered';
+      finalAnswers[currentQuestion.id] = {
+        questionId: currentQuestion.id,
+        selectedOption: selectedOptionRef.current,
+        status: newStatus,
+        timeSpentSeconds: questionTimesRef.current[currentQuestion.id] || 0,
+      };
+    }
+
+    // Total elapsed seconds capped at exam duration
+    const totalElapsedSeconds = Math.min(
+      test.durationMinutes * 60,
+      Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000))
+    );
 
     let correctCount = 0;
     let incorrectCount = 0;
@@ -252,7 +412,7 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
     const speedPerQuestion: { questionId: string; seconds: number; isCorrect: boolean }[] = [];
 
     test.questions.forEach((q) => {
-      const ans = userAnswers[q.id];
+      const ans = finalAnswers[q.id];
       const secName = q.section || test.sections[0] || 'General';
       if (!sectionStatsMap[secName]) {
         sectionStatsMap[secName] = {
@@ -269,11 +429,10 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
       }
 
       sectionStatsMap[secName].totalQuestions++;
-      const timeSpent = questionTimesRef.current[q.id] || 30;
+      const timeSpent = questionTimesRef.current[q.id] || 0;
       sectionStatsMap[secName].timeSpentSeconds += timeSpent;
 
       if (ans && ans.selectedOption !== null) {
-        // Attempted
         sectionStatsMap[secName].attempted++;
         const isCorrect = ans.selectedOption === q.correctAnswer;
         if (isCorrect) {
@@ -287,7 +446,6 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
         }
         speedPerQuestion.push({ questionId: q.id, seconds: timeSpent, isCorrect });
       } else {
-        // Unattempted
         unattemptedCount++;
         sectionStatsMap[secName].unattempted++;
       }
@@ -304,10 +462,10 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
       accuracy: sec.attempted > 0 ? Math.round((sec.correct / sec.attempted) * 100) : 0,
     }));
 
-    // Calculate Total Score with exact negative marking
+    // Real negative score calculation without arbitrary zero-clamping
     const rawTotalScore =
       correctCount * test.marksPerQuestion - incorrectCount * test.negativeMark;
-    const finalScore = parseFloat(Math.max(0, rawTotalScore).toFixed(2));
+    const finalScore = parseFloat(rawTotalScore.toFixed(2));
     const maxScore = test.questions.length * test.marksPerQuestion;
     const percentage = parseFloat(((finalScore / (maxScore || 1)) * 100).toFixed(1));
     const attemptedCount = correctCount + incorrectCount;
@@ -315,7 +473,7 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
 
     const fullExamMarks = (examConfig?.totalQuestions || 100) * (examConfig?.marksPerQuestion || 1);
     const cutoffProportion = (examConfig?.expectedCutoffs?.general || 0) / (fullExamMarks || 1);
-    const scaledCutoff = cutoffProportion * maxScore;
+    const scaledCutoff = parseFloat((cutoffProportion * maxScore).toFixed(2));
     const clearedCutoff = finalScore >= scaledCutoff;
 
     const result: TestResult = {
@@ -323,6 +481,7 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
       testId: test.id,
       testTitle: test.title,
       examType: test.examType,
+      userId: effectiveUserId,
       completedAt: new Date().toISOString(),
       timeTakenSeconds: totalElapsedSeconds,
       totalQuestions: test.questions.length,
@@ -336,13 +495,18 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
       percentage,
       accuracy,
       cutoffs: examConfig.expectedCutoffs,
+      scaledCutoff,
+      fullCutoff: examConfig.expectedCutoffs.general,
       clearedCutoff,
       sectionBreakdown,
-      userAnswers,
+      userAnswers: finalAnswers,
       weaknessReport: [],
       speedPerQuestion,
       testQuestions: test.questions,
     };
+
+    // Clear active attempt from persistent storage
+    clearActiveAttempt(test.id, effectiveUserId);
 
     onFinishTest(result);
   };
@@ -484,18 +648,36 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
         <div className="flex items-center gap-2 sm:gap-3 ml-4">
           <button
             type="button"
-            onClick={() => downloadMockPaperPDF(test)}
+            onClick={() => downloadMockPaperPDF(test, { includeSolutions: false })}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition whitespace-nowrap shadow-xs"
-            title="Download full question paper with answer key & solutions on the last page"
+            title="Download question paper for offline viewing (solutions are withheld until submission)"
           >
             <FileDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Download Paper (PDF)</span>
+            <span>Question Paper (PDF)</span>
           </button>
           <div className="text-xs font-bold text-slate-500 dark:text-slate-400 hidden sm:block whitespace-nowrap">
             Question {currentIndex + 1} of {test.questions.length}
           </div>
         </div>
       </div>
+
+      {/* Rehydrated In-Progress Attempt Banner */}
+      {rehydratedNotice && (
+        <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/80 px-4 py-2 flex items-center justify-between text-xs text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>Attempt Rehydrated:</strong> Resuming previous session. Your elapsed time and selected answers have been safely restored.
+            </span>
+          </div>
+          <button
+            onClick={() => setRehydratedNotice(false)}
+            className="p-1 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded text-amber-700 dark:text-amber-300"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 3. Main Split View (Question Body + Question Palette) */}
       <div className="flex-1 flex overflow-hidden">
@@ -745,7 +927,7 @@ export const ExamPortal: React.FC<ExamPortalProps> = ({
                   Resume Exam
                 </button>
                 <button
-                  onClick={handleFinalSubmit}
+                  onClick={() => handleFinalSubmit('manual')}
                   className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-500/20 transition"
                 >
                   Yes, Submit Final Exam

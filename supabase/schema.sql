@@ -108,12 +108,14 @@ CREATE POLICY "Users can delete their own bank questions"
   USING (auth.uid() = user_id);
 
 -- ==============================================================================
--- 7. (Optional) External Project API Read Access for Question Sets
--- Run this if you want your other projects (websites, Python scripts, apps) to
--- query public.question_sets using the Supabase Anon API key.
+-- 7. Controlled Question Set Access (Replaces insecure wildcard SELECT)
 -- ==============================================================================
-CREATE POLICY "Allow external API clients to read question sets"
+-- Add is_public column to question_sets
+ALTER TABLE public.question_sets ADD COLUMN IF NOT EXISTS is_public BOOLEAN DEFAULT false;
+
+-- Allow reading public question sets if explicitly published
+CREATE POLICY "Allow reading explicitly published question sets"
   ON public.question_sets FOR SELECT
   TO anon, authenticated
-  USING (true);
+  USING (is_public = true);
 

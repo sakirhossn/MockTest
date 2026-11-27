@@ -56,8 +56,8 @@ export const SendViaApiModal: React.FC<SendViaApiModalProps> = ({
   const filteredQuestions = questions.filter(
     (q) => q.questionSetId === questionSet.id
   );
-  const effectiveQuestions =
-    filteredQuestions.length > 0 ? filteredQuestions : questions.slice(0, questionSet.questionCount);
+  // Strict boundary: Only send questions that belong to this set. Never fall back to unrelated questions.
+  const effectiveQuestions = filteredQuestions;
 
   const samplePayload = {
     event: 'mocktest.question_set.export',
@@ -153,11 +153,20 @@ export const SendViaApiModal: React.FC<SendViaApiModalProps> = ({
             </div>
             <div className="text-right">
               <span className="text-[10px] uppercase font-bold text-indigo-500 block">Questions Attached</span>
-              <span className="font-extrabold text-slate-800 dark:text-slate-200 text-sm">
+              <span className={`font-extrabold text-sm ${effectiveQuestions.length === 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}`}>
                 {effectiveQuestions.length} Questions
               </span>
             </div>
           </div>
+
+          {effectiveQuestions.length === 0 && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <span>
+                <strong>Export Rejected:</strong> This question set contains 0 matching questions. Export is blocked to prevent transmitting unrelated questions.
+              </span>
+            </div>
+          )}
 
           {/* Target API URL */}
           <div className="space-y-1.5">
@@ -338,7 +347,7 @@ export const SendViaApiModal: React.FC<SendViaApiModalProps> = ({
 
             <button
               type="submit"
-              disabled={isSending || !targetUrl.trim()}
+              disabled={isSending || !targetUrl.trim() || effectiveQuestions.length === 0}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-md hover:shadow-lg transition active:scale-95"
             >
               {isSending ? (

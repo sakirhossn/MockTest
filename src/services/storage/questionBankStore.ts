@@ -1,9 +1,46 @@
 import { BankQuestion, QuestionSet, MockTest, Question, ExamCategory } from '../../types/exam';
 import { SEED_BANK_QUESTIONS } from '../../data/seedBankQuestions';
 import { getSupabaseClient } from '../supabase/supabaseClient';
+import { getActiveUserIdentifier } from './historyStore';
 
-const STORAGE_KEY_BANK_QUESTIONS = 'mocktest_bank_questions';
-const STORAGE_KEY_QUESTION_SETS = 'mocktest_question_sets';
+const LEGACY_STORAGE_KEY_BANK_QUESTIONS = 'mocktest_bank_questions';
+const LEGACY_STORAGE_KEY_QUESTION_SETS = 'mocktest_question_sets';
+
+function getBankQuestionsStorageKey(userId?: string): string {
+  const uid = getActiveUserIdentifier(userId);
+  return `mocktest_bank_questions_${uid}`;
+}
+
+function getQuestionSetsStorageKey(userId?: string): string {
+  const uid = getActiveUserIdentifier(userId);
+  return `mocktest_question_sets_${uid}`;
+}
+
+function getDeletedSetsKey(userId?: string): string {
+  const uid = getActiveUserIdentifier(userId);
+  return `mocktest_deleted_sets_${uid}`;
+}
+
+function getDeletedSetIds(userId?: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(getDeletedSetsKey(userId));
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markSetDeleted(setId: string, userId?: string): void {
+  try {
+    const set = getDeletedSetIds(userId);
+    set.add(setId);
+    localStorage.setItem(getDeletedSetsKey(userId), JSON.stringify(Array.from(set)));
+  } catch (err) {
+    console.warn('Failed to record set deletion tombstone', err);
+  }
+}
 
 export interface BankFilter {
   examSlug?: string;
@@ -15,12 +52,25 @@ export interface BankFilter {
 }
 
 /**
- * Retrieve user-saved bank questions from localStorage
+ * Retrieve user-saved bank questions from namespaced localStorage
  */
-export function getUserBankQuestions(): BankQuestion[] {
+export function getUserBankQuestions(userId?: string): BankQuestion[] {
+  const key = getBankQuestionsStorageKey(userId);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_BANK_QUESTIONS);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      return JSON.parse(raw) || [];
+    }
+    // Backward-compatible migration from legacy key
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY_BANK_QUESTIONS);
+    if (legacyRaw !== null) {
+      const parsed = JSON.parse(legacyRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        localStorage.setItem(key, JSON.stringify(parsed));
+        return parsed;
+      }
+    }
+    return [];
   } catch (err) {
     console.warn('Failed to parse bank questions from localStorage', err);
     return [];
@@ -71,17 +121,17 @@ export function getBankQuestions(filter?: BankFilter): BankQuestion[] {
 /**
  * Save or update a single bank question
  */
-export function saveBankQuestion(question: BankQuestion): void {
+export function saveBankQuestion(question: BankQuestion, userId?: string): void {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_BANK_QUESTIONS);
-    const existing: BankQuestion[] = raw ? JSON.parse(raw) : [];
+    const key = getBankQuestionsStorageKey(userId);
+    const existing = getUserBankQuestions(userId);
     const idx = existing.findIndex((q) => q.id === question.id);
     if (idx >= 0) {
       existing[idx] = question;
     } else {
       existing.unshift(question);
     }
-    localStorage.setItem(STORAGE_KEY_BANK_QUESTIONS, JSON.stringify(existing));
+    localStorage.setItem(key, JSON.stringify(existing));
 
     // Try cloud sync if logged in
     const supabase = getSupabaseClient();
@@ -107,13 +157,12 @@ export function saveBankQuestion(question: BankQuestion): void {
 /**
  * Delete a question from the bank
  */
-export function deleteBankQuestion(id: string): void {
+export function deleteBankQuestion(id: string, userId?: string): void {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_BANK_QUESTIONS);
-    if (!raw) return;
-    const existing: BankQuestion[] = JSON.parse(raw);
+    const key = getBankQuestionsStorageKey(userId);
+    const existing = getUserBankQuestions(userId);
     const filtered = existing.filter((q) => q.id !== id);
-    localStorage.setItem(STORAGE_KEY_BANK_QUESTIONS, JSON.stringify(filtered));
+    localStorage.setItem(key, JSON.stringify(filtered));
 
     const supabase = getSupabaseClient();
     if (supabase) {
@@ -125,12 +174,24 @@ export function deleteBankQuestion(id: string): void {
 }
 
 /**
- * Retrieve all Question Sets
+ * Retrieve all Question Sets for current user
  */
-export function getQuestionSets(): QuestionSet[] {
+export function getQuestionSets(userId?: string): QuestionSet[] {
+  const key = getQuestionSetsStorageKey(userId);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_QUESTION_SETS);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      return JSON.parse(raw) || [];
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY_QUESTION_SETS);
+    if (legacyRaw !== null) {
+      const parsed = JSON.parse(legacyRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        localStorage.setItem(key, JSON.stringify(parsed));
+        return parsed;
+      }
+    }
+    return [];
   } catch (err) {
     console.warn('Failed to parse question sets from localStorage', err);
     return [];
@@ -140,21 +201,22 @@ export function getQuestionSets(): QuestionSet[] {
 /**
  * Save or update a Question Set and its questions
  */
-export function saveQuestionSet(set: QuestionSet, questions?: BankQuestion[]): void {
+export function saveQuestionSet(set: QuestionSet, questions?: BankQuestion[], userId?: string): void {
   try {
-    const sets = getQuestionSets();
+    const setsKey = getQuestionSetsStorageKey(userId);
+    const questionsKey = getBankQuestionsStorageKey(userId);
+    const sets = getQuestionSets(userId);
     const idx = sets.findIndex((s) => s.id === set.id);
     if (idx >= 0) {
       sets[idx] = set;
     } else {
       sets.unshift(set);
     }
-    localStorage.setItem(STORAGE_KEY_QUESTION_SETS, JSON.stringify(sets));
+    localStorage.setItem(setsKey, JSON.stringify(sets));
 
     let taggedQuestions: BankQuestion[] = [];
     if (questions && questions.length > 0) {
-      const raw = localStorage.getItem(STORAGE_KEY_BANK_QUESTIONS);
-      const existing: BankQuestion[] = raw ? JSON.parse(raw) : [];
+      const existing = getUserBankQuestions(userId);
       // Remove previous questions belonging to this set to avoid duplicates
       const others = existing.filter((q) => q.questionSetId !== set.id);
       taggedQuestions = questions.map((q) => ({
@@ -162,11 +224,11 @@ export function saveQuestionSet(set: QuestionSet, questions?: BankQuestion[]): v
         questionSetId: set.id,
       }));
       localStorage.setItem(
-        STORAGE_KEY_BANK_QUESTIONS,
+        questionsKey,
         JSON.stringify([...taggedQuestions, ...others])
       );
     } else {
-      taggedQuestions = getUserBankQuestions().filter((q) => q.questionSetId === set.id);
+      taggedQuestions = getUserBankQuestions(userId).filter((q) => q.questionSetId === set.id);
     }
 
     // Try cloud sync if Supabase is connected
@@ -197,17 +259,19 @@ export function saveQuestionSet(set: QuestionSet, questions?: BankQuestion[]): v
 /**
  * Delete a Question Set and all its associated questions
  */
-export function deleteQuestionSet(setId: string): void {
+export function deleteQuestionSet(setId: string, userId?: string): void {
   try {
-    const sets = getQuestionSets().filter((s) => s.id !== setId);
-    localStorage.setItem(STORAGE_KEY_QUESTION_SETS, JSON.stringify(sets));
+    const setsKey = getQuestionSetsStorageKey(userId);
+    const questionsKey = getBankQuestionsStorageKey(userId);
+    const sets = getQuestionSets(userId).filter((s) => s.id !== setId);
+    localStorage.setItem(setsKey, JSON.stringify(sets));
 
-    const raw = localStorage.getItem(STORAGE_KEY_BANK_QUESTIONS);
-    if (raw) {
-      const existing: BankQuestion[] = JSON.parse(raw);
-      const filtered = existing.filter((q) => q.questionSetId !== setId);
-      localStorage.setItem(STORAGE_KEY_BANK_QUESTIONS, JSON.stringify(filtered));
-    }
+    const existing = getUserBankQuestions(userId);
+    const filtered = existing.filter((q) => q.questionSetId !== setId);
+    localStorage.setItem(questionsKey, JSON.stringify(filtered));
+
+    // Tombstone deletion to prevent sync resurrection
+    markSetDeleted(setId, userId);
 
     const supabase = getSupabaseClient();
     if (supabase) {
@@ -234,9 +298,9 @@ export interface SyncResult {
  * 2. Merges with local storage
  * 3. Uploads any existing local sets/questions that are not yet in Supabase
  */
-export async function syncCloudQuestionBank(): Promise<SyncResult> {
+export async function syncCloudQuestionBank(userId?: string): Promise<SyncResult> {
   const supabase = getSupabaseClient();
-  const totalLocal = getQuestionSets().length;
+  const totalLocal = getQuestionSets(userId).length;
 
   if (!supabase) {
     return {
@@ -266,6 +330,8 @@ export async function syncCloudQuestionBank(): Promise<SyncResult> {
         totalSets: totalLocal,
       };
     }
+
+    const deletedSets = getDeletedSetIds(userId);
 
     // 1. Fetch Question Sets from Supabase
     const { data: cloudSetsData, error: setsErr } = await supabase
@@ -298,15 +364,21 @@ export async function syncCloudQuestionBank(): Promise<SyncResult> {
       .select('*')
       .eq('user_id', user.id);
 
-    const localSets = getQuestionSets();
-    const localUserQuestions = getUserBankQuestions();
+    const localSets = getQuestionSets(userId);
+    const localUserQuestions = getUserBankQuestions(userId);
 
     const cloudSetsMap = new Map<string, QuestionSet>();
     const cloudExtractedQuestions: BankQuestion[] = [];
+    const setsToDeleteFromCloud: string[] = [];
     let downloadedSetsCount = 0;
 
     if (cloudSetsData && Array.isArray(cloudSetsData)) {
       cloudSetsData.forEach((row: any) => {
+        if (deletedSets.has(row.id)) {
+          setsToDeleteFromCloud.push(row.id);
+          return;
+        }
+
         const setObj: QuestionSet = row.set_data || {
           id: row.id,
           name: row.title,
@@ -328,6 +400,13 @@ export async function syncCloudQuestionBank(): Promise<SyncResult> {
       });
     }
 
+    // Propagate deletions to Supabase
+    if (setsToDeleteFromCloud.length > 0) {
+      for (const sId of setsToDeleteFromCloud) {
+        Promise.resolve(supabase.from('question_sets').delete().eq('id', sId)).catch(() => {});
+      }
+    }
+
     if (cloudQuestionsData && Array.isArray(cloudQuestionsData)) {
       cloudQuestionsData.forEach((row: any) => {
         if (row.question_data) {
@@ -338,21 +417,25 @@ export async function syncCloudQuestionBank(): Promise<SyncResult> {
 
     // Merge Question Sets
     const mergedSetsMap = new Map<string, QuestionSet>();
-    localSets.forEach((s) => mergedSetsMap.set(s.id, s));
-    cloudSetsMap.forEach((s, id) => mergedSetsMap.set(id, s));
+    localSets.forEach((s) => {
+      if (!deletedSets.has(s.id)) mergedSetsMap.set(s.id, s);
+    });
+    cloudSetsMap.forEach((s, id) => {
+      if (!deletedSets.has(id)) mergedSetsMap.set(id, s);
+    });
     const mergedSets = Array.from(mergedSetsMap.values());
-    localStorage.setItem(STORAGE_KEY_QUESTION_SETS, JSON.stringify(mergedSets));
+    localStorage.setItem(getQuestionSetsStorageKey(userId), JSON.stringify(mergedSets));
 
     // Merge User Questions
     const mergedQuestionsMap = new Map<string, BankQuestion>();
     localUserQuestions.forEach((q) => mergedQuestionsMap.set(q.id, q));
     cloudExtractedQuestions.forEach((q) => mergedQuestionsMap.set(q.id, q));
     const mergedUserQuestions = Array.from(mergedQuestionsMap.values());
-    localStorage.setItem(STORAGE_KEY_BANK_QUESTIONS, JSON.stringify(mergedUserQuestions));
+    localStorage.setItem(getBankQuestionsStorageKey(userId), JSON.stringify(mergedUserQuestions));
 
     // Push local sets missing in cloud up to Supabase
     let uploadedSetsCount = 0;
-    const setsToUpload = localSets.filter((ls) => !cloudSetsMap.has(ls.id));
+    const setsToUpload = localSets.filter((ls) => !cloudSetsMap.has(ls.id) && !deletedSets.has(ls.id));
     for (const set of setsToUpload) {
       const setQuestions = mergedUserQuestions.filter((q) => q.questionSetId === set.id);
       try {

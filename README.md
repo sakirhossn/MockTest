@@ -3,9 +3,11 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-sakirhossn.github.io%2FMockTest-4f46e5?style=for-the-badge&logo=github)](https://sakirhossn.github.io/MockTest/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 [![React](https://img.shields.io/badge/React-18.3-61dafb?style=for-the-badge&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.x-646cff?style=for-the-badge&logo=vite)](https://vitejs.dev/)
+[![Vitest](https://img.shields.io/badge/Tests-21%20Passed-22c55e?style=for-the-badge&logo=vitest)](https://vitest.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20DB-3ecf8e?style=for-the-badge&logo=supabase)](https://supabase.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-Hardened%20RLS-3ecf8e?style=for-the-badge&logo=supabase)](https://supabase.com/)
 
 A modern, mobile-responsive, SPA-style AI Mock Test Web Application designed for Indian competitive exams — **RRB NTPC, SSC CGL/CHSL, IBPS PO/Clerk, and WBPSC (Clerkship & WBCS)**. Built for 100% free serverless hosting on **GitHub Pages**, **Vercel**, or **Netlify**.
 
@@ -13,42 +15,48 @@ A modern, mobile-responsive, SPA-style AI Mock Test Web Application designed for
 
 ---
 
-## 🌟 Key Features
+## 🌟 Key Features & Architectural Highlights
 
 ### 1. 📝 Authentic Exam Simulator (TCS iON / NTA Pattern)
-- **Official Question Palette**: Real status tracking (`Answered`, `Not Answered`, `Marked for Review`, `Answered & Marked`, `Not Visited`).
-- **Section Switching**: Easily navigate between Quantitative Aptitude, Reasoning Ability, General Awareness, and English.
-- **Strict Countdown Timer**: Live countdown clock with pulsing visual alerts at <5 minutes and auto-submission on expiry.
-- **Exam Start Confirmation Modal**: Prevents accidental exam starts with a popup displaying exam duration, question count, and marking rules.
+- **Authoritative Countdown Clock & Anti-Drift Engine**: Uses absolute deadline timestamps (`deadlineAt = startTime + durationMs`) combined with `document.visibilitychange` event listeners to completely prevent timer drift caused by mobile/background tab throttling.
+- **Closure-Safe Auto-Submit**: Submits accurately on timeout or candidate click using mutable refs, guaranteeing that current answers are never wiped by React closure stale states.
+- **Unsaved Selection Flush**: Any option actively selected on the current question is automatically committed into the evaluation payload upon submission or timeout even if "Save & Next" was not clicked.
+- **Submission Idempotency**: Atomic submission mutex ensures rapid multi-clicks or timer-submission races trigger exactly one submission.
+- **Crash & Reload Rehydration**: Mid-exam candidate progress (answers, visited questions, elapsed question times, active index) is persistently journaled in `attemptStore`. Refreshing or accidental browser closing restores the exam immediately with an informational status banner.
+- **Official Question Palette**: Full status tracking (`Answered`, `Not Answered`, `Marked for Review`, `Answered & Marked`, `Not Visited`).
+- **Section Switching**: Seamlessly toggle between Quantitative Aptitude, Reasoning Ability, General Awareness, and English.
 
-### 2. 🤖 AI-Powered Exam Generation & OCR
-- **Mode 1: Auto AI Exam Generator**: Generates custom test papers tailored to exam category, subject/topic, difficulty (Easy/Medium/Hard/Mixed), and custom syllabus prompts.
-- **Mode 2: PDF / Image OCR Extraction**: Upload any previous year question paper, coaching sheet, or notes (PDF, JPG, PNG). Client-side text parsing via `pdfjs-dist` (up to 60 pages and 100k characters) extracts **all available questions** without arbitrary truncation.
-- **Upstream Gemini API Support**: Uses Google's mandated **`models/gemini-3.6-flash`** with automated fallbacks to `gemini-3.8-flash` and high-throughput `gemini-3.5-flash-lite` during high-demand traffic spikes. Also supports OpenAI (`gpt-4o`) and Anthropic Claude.
+### 2. 🛡️ Exam Integrity & PDF Paper Security
+- **Strict Pre-Submit Answer Concealment**: Question papers downloaded during active exams strictly suppress answer keys and explanations (`PART II: OFFICIAL ANSWER KEY & DETAILED SOLUTIONS` is withheld until final submission).
+- **Comprehensive Post-Exam Solutions**: Once submitted, full question papers with step-by-step detailed explanations, KaTeX formulas, and answer keys are available for offline revision and printing.
 
-### 3. ✏️ Interactive Pre-Exam Question & Option Editor
-- **Full Review Before Test Launch**: Edit question text, modify options (A, B, C, D), click radio buttons to set the correct answer, edit step-by-step solutions, delete unwanted questions, or add new questions on the fly.
-
-### 4. 📄 Printable Question Paper & Solution Sheet (PDF Export)
-- **1-Click Native PDF Download**: Available directly from the generator, live exam portal, and scorecard review.
-- **Structured Two-Part Format**:
-  - **Part I**: Clean, authentic Question Paper with four choices (A, B, C, D) and LaTeX formula rendering.
-  - **Part II**: Automatic page break leading to the **Official Answer Key Table** and detailed **Step-by-Step Solutions**.
-
-### 5. 📊 In-Depth Performance Diagnostics
-- **Accurate Marking & Negative Scoring**:
+### 3. 📊 Accurate Scoring & Honest Cohort Analytics
+- **Authentic Indian Exam Scoring**: Supports true negative total marks per official exam rules (e.g. -1.97) without artificial zero-clamping.
   - **RRB NTPC**: $+1$ mark, $-0.33$ negative marking.
   - **SSC CGL**: $+2$ marks, $-0.50$ negative marking.
   - **IBPS PO**: $+1$ mark, $-0.25$ negative marking.
   - **WBPSC**: $+1$ mark, $-0.25$ negative marking.
-- **Score vs Cut-off Benchmarking**: Real-time category-wise cut-off comparisons (UR, OBC, SC, ST).
-- **Interactive Visualizations**: Speed-per-question scatter, Recharts section-wise accuracy breakdown, and progress tracking over time.
-- **AI Weakness Diagnostics**: Actionable, topic-specific tips for areas causing marks loss.
+- **Honest Performance Cohort Diagnostics**: Replaces fabricated random percentile formulas with authentic cohort benchmarking (Top 5% Aspirant Pace, Competitive Cutoff Zone, Needs Revision) calculated against real accuracy and score gap.
+- **Scaled vs Official Cutoffs**: Automatically calculates proportional cutoffs for short practice papers (e.g., 10 questions vs 100 questions) while retaining the full official benchmark for contextual reference.
 
-### 6. 🔐 Auth & Local/Cloud Storage
-- **Privacy-First (BYOK)**: API keys are stored strictly in the client browser's `localStorage` and never sent to an intermediary server.
-- **Authentication**: Supports email/password registration and Google OAuth with automatic session detection.
-- **Supabase Cloud Sync**: Optional cloud history synchronization with individual record deletion and full privacy.
+### 4. 📚 Stage Syllabus Engine
+- **Stage-Specific Paper Generation**: Explicit engine support for multi-stage exams via `stageExamService` (e.g. RRB NTPC CBT-1 vs CBT-2, SSC CGL Tier-1 vs Tier-2) with correct subject distribution, time limits, and negative marking ratios.
+
+### 5. 🔒 Multi-Tenant Storage & Hardened Row-Level Security
+- **Isolated User Namespaces**: Local storage keys are namespaced by authenticated user ID (`mocktest_user_results_<userId>`, `mocktest_user_questions_<userId>`), with separate guest sandboxing.
+- **Deletion Tombstones**: Locally deleted tests and question sets are tracked with tombstones (`mocktest_deleted_results_<userId>`), preventing deleted records from resurrecting during cloud sync.
+- **Hardened Supabase RLS**: Zero-trust PostgreSQL Row Level Security enforcing `auth.uid() = user_id` across all operations, with explicit `is_public = true` opt-in for shared sets.
+- **Webhook Boundary Protection**: Strict set filtering in `SendViaApiModal` eliminates accidental question leaks from other tests.
+
+### 6. 📱 Mobile Ergonomics & Modern UI
+- **44px Minimum Touch Targets**: Mobile option cards, action buttons, and palette selectors strictly follow touch target accessibility standards.
+- **KaTeX Formula Protection**: Responsive horizontal scroll containers prevent wide math equations and chemistry formulas from breaking mobile viewports.
+- **Reduced Motion & Print CSS**: Automatic support for `@media (prefers-reduced-motion: reduce)` and `@media print` clean page breaks.
+
+### 7. 🤖 Protected AI Question Generation Engine
+- **Mode 1: Auto AI Exam Generator**: Generates custom test papers tailored to exam category, subject/topic, difficulty, and custom syllabus prompts.
+- **Mode 2: PDF / Image OCR Extraction**: Upload previous year question papers or coaching notes (PDF, JPG, PNG) with client-side parsing via `pdfjs-dist`.
+- **Protected Pipeline**: The AI generation engine (`aiService.ts`, `examPrompts.ts`, `ai.ts`, `ExamGeneratorModal.tsx`, `documentParser.ts`) is frozen and cryptographically locked with automated SHA-256 hash assertions.
 
 ---
 
@@ -56,12 +64,13 @@ A modern, mobile-responsive, SPA-style AI Mock Test Web Application designed for
 
 | Domain | Tools & Libraries |
 |---|---|
-| **Frontend Framework** | [React 18](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) |
-| **Styling & UI** | [Tailwind CSS](https://tailwindcss.com/), [Lucide React Icons](https://lucide.dev/), Canvas Confetti |
+| **Frontend Framework** | [React 18.3](https://react.dev/), [TypeScript 5.7](https://www.typescriptlang.org/), [Vite 6](https://vitejs.dev/) |
+| **Testing** | [Vitest 5](https://vitest.dev/), [JSDOM 31](https://github.com/jsdom/jsdom) |
+| **Styling & UI** | [Tailwind CSS 3.4](https://tailwindcss.com/), [Lucide React Icons](https://lucide.dev/), Canvas Confetti |
 | **Math & Formulas** | [KaTeX](https://katex.org/) (Fast LaTeX rendering for formulas and algebraic equations) |
 | **Charts & Graphs** | [Recharts](https://recharts.org/) (Responsive sectional performance and score trends) |
 | **PDF Processing** | [pdfjs-dist](https://mozilla.github.io/pdf.js/) (Client-side in-browser PDF extraction) |
-| **Backend & Auth** | [Supabase](https://supabase.com/) (Auth, PostgreSQL DB, Row Level Security) |
+| **Backend & Auth** | [Supabase](https://supabase.com/) (Auth, PostgreSQL DB, Hardened Row Level Security) |
 | **AI Models** | Google Gemini (`models/gemini-3.6-flash`), OpenAI (`gpt-4o`), Claude (`claude-3-5-sonnet`) |
 
 ---
@@ -85,91 +94,53 @@ npm run dev
 ```
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-### 3. Build for Production
+### 3. Run Automated Tests
+```bash
+npm test
+```
+Executes all 21 unit and integration test suites covering exam scoring, timer integrity, attempt rehydration, PDF security, storage isolation, and cryptographic AI freeze validation.
+
+### 4. Build for Production
 ```bash
 npm run build
 ```
-The optimized static build will be placed in the `dist/` folder, ready for deployment.
+Typechecks and compiles production-ready bundles to the `dist/` directory.
 
 ---
 
-## 🌐 Free Hosting & Deployment
+## 🗄️ Supabase Database Security & Migration
 
-### Option 1: GitHub Pages (Currently Active)
-This repository includes an automated GitHub Actions deployment workflow at `.github/workflows/deploy.yml`.
+To configure Supabase cloud synchronization with hardened multi-tenant security:
 
-1. Push your changes to the `main` branch:
+1. Open your [Supabase Dashboard](https://app.supabase.com) and navigate to **SQL Editor**.
+2. Run the idempotent security migration:
    ```bash
-   git add .
-   git commit -m "Update application"
-   git push origin main
+   supabase/migrations/20261127_harden_rls_policies.sql
    ```
-2. In your repository on GitHub:
-   - Go to **Settings** → **Pages**.
-   - Under **Build and deployment** → **Source**, ensure **GitHub Actions** is selected.
-3. Your app will automatically deploy to:
-   `https://sakirhossn.github.io/MockTest/`
-
-### Option 2: Vercel (Zero Configuration)
-1. Import `https://github.com/sakirhossn/MockTest` into [Vercel](https://vercel.com).
-2. Framework Preset: **Vite**.
-3. (Optional) Set Environment Variables:
-   - `VITE_GEMINI_API_KEY`: Your Google Gemini API key.
-   - `VITE_SUPABASE_URL`: Your Supabase Project URL.
-   - `VITE_SUPABASE_ANON_KEY`: Your Supabase Anon Key.
-4. Click **Deploy**.
+3. This migration:
+   - Drops all legacy permissive wildcard policies.
+   - Enforces `auth.uid() = user_id` for all `SELECT`, `INSERT`, `UPDATE`, and `DELETE` queries on `test_results` and `question_sets`.
+   - Adds `is_public` and `share_token` columns for safe, voluntary sharing.
+   - Executes built-in verification assertions.
 
 ---
 
-## 🗄️ Supabase Cloud Configuration (Optional)
+## 📁 Architectural & Audit Documentation
 
-If you wish to sync test histories and user profiles to Supabase:
-
-### 1. Set Supabase URL & Redirects
-In your Supabase Dashboard under **Authentication** → **URL Configuration**:
-- **Site URL**: `https://sakirhossn.github.io/MockTest/`
-- **Redirect URLs**: `https://sakirhossn.github.io/MockTest/**`
-
-### 2. Create the Database Table
-Run this query in your Supabase **SQL Editor**:
-
-```sql
-create table if not exists public.test_results (
-  id text primary key,
-  user_id uuid references auth.users(id) on delete cascade,
-  test_title text not null,
-  exam_type text not null,
-  total_score numeric not null,
-  max_score numeric not null,
-  accuracy numeric not null,
-  time_taken_seconds integer not null,
-  cleared_cutoff boolean not null,
-  result_data jsonb not null,
-  completed_at timestamp with time zone default timezone('utc'::text, now()) not null
-);
-
--- Enable Row Level Security (RLS)
-alter table public.test_results enable row level security;
-
--- Policies for user isolation
-create policy "Users can view own test results"
-  on public.test_results for select
-  using (auth.uid() = user_id);
-
-create policy "Users can insert own test results"
-  on public.test_results for insert
-  with check (auth.uid() = user_id);
-
-create policy "Users can delete own test results"
-  on public.test_results for delete
-  using (auth.uid() = user_id);
-```
+For comprehensive engineering details, refer to the documentation in `docs/`:
+- **[docs/AI_GENERATION_FREEZE.md](docs/AI_GENERATION_FREEZE.md)**: Protected AI engine invariants and cryptographic SHA-256 ledger.
+- **[docs/AUDIT_REVALIDATION.md](docs/AUDIT_REVALIDATION.md)**: Detailed verification of all 15 audit findings matched to code paths.
+- **[docs/ARCHITECTURE_BEFORE.md](docs/ARCHITECTURE_BEFORE.md)**: Pre-audit baseline architecture.
+- **[docs/ARCHITECTURE_AFTER.md](docs/ARCHITECTURE_AFTER.md)**: Modernized post-audit system design, attempt persistence, and data flow.
+- **[docs/UI_DESIGN_NOTES.md](docs/UI_DESIGN_NOTES.md)**: Design system, touch targets, accessibility, and responsiveness notes.
+- **[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)**: Pre-deployment verification gates, manual SQL migration instructions, and rollback plan.
 
 ---
 
 ## 🔒 Security & Privacy
 
-- **BYOK (Bring Your Own Key)**: All AI API keys (Google Gemini, OpenAI, Claude) are stored locally in your browser's `localStorage` and never transmitted to any third-party database.
+- **BYOK (Bring Your Own Key)**: All AI API keys (Google Gemini, OpenAI, Claude) are stored locally in your browser's `localStorage` and never transmitted to any third-party server.
+- **Zero Question Leaks**: In-exam PDF exports conceal answer keys, and webhook endpoints reject empty or cross-set payloads.
 - **Restricted Keys**: You can lock down your Gemini API key in Google Cloud Console with HTTP Referrer restriction (`https://sakirhossn.github.io/*`) and API restriction (`Generative Language API`).
 
 ---

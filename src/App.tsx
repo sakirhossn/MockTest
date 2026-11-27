@@ -20,6 +20,7 @@ import {
 } from './services/storage/questionBankStore';
 import { syncCloudTestResults } from './services/storage/historyStore';
 import { getSupabaseClient } from './services/supabase/supabaseClient';
+import { createMockTestForStage } from './services/exam/stageExamService';
 
 export const App: React.FC = () => {
   // Navigation & Active Test State
@@ -128,9 +129,9 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Launch test from ExamPatternView
+  // Launch stage-specific test from ExamPatternView (e.g. CBT-1 vs CBT-2)
   const handleSelectStageForTest = (exam: ExamPreset, stage: ExamStageConfig) => {
-    const test = getOrGenerateMockTest(exam.slug as ExamCategory);
+    const test = createMockTestForStage(exam, stage);
     setActiveTest(test);
     setCurrentView('exam');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -256,6 +257,7 @@ export const App: React.FC = () => {
         {currentView === 'exam' && activeTest && (
           <ExamPortal
             test={activeTest}
+            userId={userEmail || undefined}
             candidateName={(userEmail || 'Candidate').split('@')[0]}
             onFinishTest={handleFinishTest}
             onExitWithoutSubmit={() => setCurrentView('dashboard')}

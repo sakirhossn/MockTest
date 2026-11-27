@@ -108,11 +108,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     return true;
   });
 
-  // Calculate estimated percentile
-  const estimatedPercentile = Math.min(
-    99.8,
-    Math.max(25, Math.round(result.percentage * 1.15 + (result.accuracy > 80 ? 8 : 0)))
-  );
+  // Benchmark Performance Cohort (Based purely on empirical score & accuracy, no fabricated percentile)
+  const performanceCohort = (() => {
+    if (result.percentage >= 80 && result.accuracy >= 85) return { label: 'Top Tier (High Speed & Precision)', color: 'text-emerald-300' };
+    if (result.percentage >= 65 && result.accuracy >= 75) return { label: 'Competitive (Safe Qualifying Range)', color: 'text-amber-300' };
+    if (result.percentage >= 45) return { label: 'Moderate (Needs Subject Consolidation)', color: 'text-indigo-200' };
+    return { label: 'Foundational (Focus on Accuracy First)', color: 'text-rose-300' };
+  })();
+
+  const effectiveCutoff = result.scaledCutoff ?? result.cutoffs?.general ?? 0;
+  const fullExamCutoff = result.fullCutoff ?? result.cutoffs?.general ?? 0;
+  const isScaled = result.scaledCutoff !== undefined && result.maxScore < 100;
 
   const formatSecs = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -191,33 +197,50 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 </div>
               </div>
 
-              {/* Percentile Pill */}
+              {/* Honest Performance Benchmark Pill (No fabricated percentiles) */}
               <div className="bg-white/10 backdrop-blur border border-white/20 px-4 py-2.5 rounded-2xl text-right">
                 <div className="text-[10px] uppercase font-bold text-indigo-200">
-                  Estimated Percentile
+                  Performance Benchmark
                 </div>
-                <div className="text-xl sm:text-2xl font-black text-amber-300">
-                  {estimatedPercentile}%ile
+                <div className={`text-sm sm:text-base font-black ${performanceCohort.color}`}>
+                  {performanceCohort.label}
                 </div>
               </div>
             </div>
 
-            {/* Cut-off Verdict Indicator */}
+            {/* Cut-off Verdict Indicator with honest scaling notice */}
             <div className="mt-6 p-4 rounded-2xl bg-white/10 backdrop-blur border border-white/15 relative z-10">
-              <div className="flex items-center gap-2 font-bold text-sm">
-                <Target className="w-4 h-4 text-emerald-400" />
-                <span>Cut-off Benchmark Analysis</span>
+              <div className="flex items-center justify-between flex-wrap gap-2 font-bold text-sm">
+                <div className="flex items-center gap-2">
+                  <Target className="w-4 h-4 text-emerald-400" />
+                  <span>Cut-off Benchmark Analysis</span>
+                </div>
+                {isScaled && (
+                  <span className="text-[10px] uppercase font-bold bg-indigo-500/30 text-indigo-200 px-2 py-0.5 rounded border border-indigo-400/30">
+                    Scaled Illustrative Benchmark
+                  </span>
+                )}
               </div>
               <div className="text-xs text-indigo-100 mt-1 leading-relaxed">
-                Expected General (UR) Cut-off for this exam is{' '}
-                <span className="font-bold text-white">~{result.cutoffs.general} marks</span>.
+                {isScaled ? (
+                  <>
+                    Scaled qualifying cut-off benchmark for this {result.maxScore}-mark mock is{' '}
+                    <span className="font-bold text-white">~{effectiveCutoff} marks</span>{' '}
+                    (proportional to the official full paper standard of ~{fullExamCutoff} marks).
+                  </>
+                ) : (
+                  <>
+                    Expected General (UR) Cut-off for this examination is{' '}
+                    <span className="font-bold text-white">~{effectiveCutoff} marks</span>.
+                  </>
+                )}
                 {result.clearedCutoff ? (
-                  <span className="ml-1 text-emerald-300 font-bold">
-                    🎉 Excellent! You have cleared the qualifying cut-off benchmark.
+                  <span className="ml-1 text-emerald-300 font-bold block sm:inline mt-1 sm:mt-0">
+                    🎉 Excellent! Your score exceeds the qualifying cut-off benchmark.
                   </span>
                 ) : (
-                  <span className="ml-1 text-amber-300 font-medium">
-                    Gap of {(result.cutoffs.general - result.totalScore).toFixed(2)} marks to reach the safe zone.
+                  <span className="ml-1 text-amber-300 font-medium block sm:inline mt-1 sm:mt-0">
+                    Gap of {Math.max(0, effectiveCutoff - result.totalScore).toFixed(2)} marks to reach the safe benchmark zone.
                   </span>
                 )}
               </div>

@@ -31,8 +31,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     const supabase = getSupabaseClient();
     if (!supabase) {
-      // Local demo mode: Instant simulated login!
+      // Local demo mode: Clarified local-only simulated profile
       localStorage.setItem('mocktest_user_email', email);
+      localStorage.setItem('mocktest_is_demo_mode', 'true');
       onLoginSuccess(email);
       setLoading(false);
       onClose();
@@ -53,6 +54,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (error) throw error;
         if (data.session && data.user) {
           localStorage.setItem('mocktest_user_email', data.user.email || email);
+          localStorage.setItem('mocktest_is_demo_mode', 'false');
           onLoginSuccess(data.user.email || email);
           onClose();
         } else {
@@ -66,6 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (error) throw error;
         if (data.user) {
           localStorage.setItem('mocktest_user_email', data.user.email || email);
+          localStorage.setItem('mocktest_is_demo_mode', 'false');
           onLoginSuccess(data.user.email || email);
           onClose();
         }
@@ -128,6 +131,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Content */}
         <div className="p-6 space-y-4">
+          {!getSupabaseClient() && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+              <span className="font-bold">Local Demo Mode:</span> Supabase is not configured. Signing in creates a local profile stored strictly on this device. Configure Supabase in Settings for cross-device cloud sync.
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
               {errorMsg}

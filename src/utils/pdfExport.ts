@@ -29,11 +29,19 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+export interface MockPaperPDFOptions {
+  includeSolutions?: boolean;
+  watermarkText?: string;
+}
+
 /**
- * Generates an authentic, printable question paper PDF with answers & solutions on the last page
+ * Generates an authentic, printable question paper PDF.
+ * When includeSolutions is false (e.g. during an active exam attempt), the answer key
+ * and detailed step-by-step solutions are strictly excluded to preserve exam integrity.
  */
-export function downloadMockPaperPDF(test: MockTest) {
+export function downloadMockPaperPDF(test: MockTest, options: MockPaperPDFOptions = { includeSolutions: true }) {
   const letters = ['A', 'B', 'C', 'D'];
+  const includeSolutions = options.includeSolutions !== false;
 
   const questionsHtml = test.questions
     .map((q, idx) => {
@@ -65,49 +73,53 @@ export function downloadMockPaperPDF(test: MockTest) {
     })
     .join('');
 
-  // Quick Answer Key Table
-  const answerKeyRows = test.questions
-    .map((q, idx) => {
-      const qNum = idx + 1;
-      const correctLetter = letters[q.correctAnswer] || 'A';
-      return `
-        <tr>
-          <td style="text-align:center; font-weight:bold;">${qNum}</td>
-          <td style="text-align:center; font-weight:bold; color:#1e40af;">(${correctLetter})</td>
-          <td>${escapeHtml(q.topic || 'General')}</td>
-        </tr>
-      `;
-    })
-    .join('');
+  // Quick Answer Key Table (Generated only when solutions are requested)
+  const answerKeyRows = includeSolutions
+    ? test.questions
+        .map((q, idx) => {
+          const qNum = idx + 1;
+          const correctLetter = letters[q.correctAnswer] || 'A';
+          return `
+            <tr>
+              <td style="text-align:center; font-weight:bold;">${qNum}</td>
+              <td style="text-align:center; font-weight:bold; color:#1e40af;">(${correctLetter})</td>
+              <td>${escapeHtml(q.topic || 'General')}</td>
+            </tr>
+          `;
+        })
+        .join('')
+    : '';
 
-  // Step-by-step Detailed Solutions
-  const solutionsHtml = test.questions
-    .map((q, idx) => {
-      const qNum = idx + 1;
-      const correctLetter = letters[q.correctAnswer] || 'A';
-      const correctOptText = renderMathInHtml(escapeHtml(q.options[q.correctAnswer] || ''));
-      const explanationHtml = renderMathInHtml(escapeHtml(q.explanation || 'Step-by-step authentic solution.'));
+  // Step-by-step Detailed Solutions (Generated only when solutions are requested)
+  const solutionsHtml = includeSolutions
+    ? test.questions
+        .map((q, idx) => {
+          const qNum = idx + 1;
+          const correctLetter = letters[q.correctAnswer] || 'A';
+          const correctOptText = renderMathInHtml(escapeHtml(q.options[q.correctAnswer] || ''));
+          const explanationHtml = renderMathInHtml(escapeHtml(q.explanation || 'Step-by-step authentic solution.'));
 
-      return `
-        <div class="solution-block">
-          <div class="solution-header">
-            <span class="sol-qnum">Q${qNum}.</span>
-            <span class="sol-correct">Correct Option: <strong>(${correctLetter}) ${correctOptText}</strong></span>
-          </div>
-          <div class="sol-explanation">
-            <strong>Solution &amp; Explanation:</strong>
-            <div class="sol-body">${explanationHtml}</div>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
+          return `
+            <div class="solution-block">
+              <div class="solution-header">
+                <span class="sol-qnum">Q${qNum}.</span>
+                <span class="sol-correct">Correct Option: <strong>(${correctLetter}) ${correctOptText}</strong></span>
+              </div>
+              <div class="sol-explanation">
+                <strong>Solution &amp; Explanation:</strong>
+                <div class="sol-body">${explanationHtml}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : '';
 
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(test.title)} - Question Paper & Solutions</title>
+  <title>${escapeHtml(test.title)} - ${includeSolutions ? 'Question Paper & Solutions' : 'Question Paper'}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -319,7 +331,7 @@ export function downloadMockPaperPDF(test: MockTest) {
 
   <div class="toolbar no-print">
     <div>
-      <strong>Print or Save to PDF:</strong> Click the button to download this Question Paper with Answer Key on the last page.
+      <strong>Print or Save to PDF:</strong> ${includeSolutions ? 'Click the button to download this Question Paper with Answer Key on the last page.' : 'Click the button to download this Question Paper for offline practice (Solutions hidden during exam).'}
     </div>
     <button class="btn" onclick="window.print()">📥 Print / Save as PDF</button>
   </div>
@@ -340,13 +352,14 @@ export function downloadMockPaperPDF(test: MockTest) {
     <strong>INSTRUCTIONS TO CANDIDATES:</strong>
     1. This question paper contains ${test.questions.length} multiple-choice questions. Each question has four choices: (A), (B), (C), and (D).
     2. Read each question carefully. Correct answers receive +${test.marksPerQuestion} mark; incorrect answers receive -${test.negativeMark || 0.25} negative mark.
-    3. The Complete Official Answer Key and Step-by-Step Explanations are provided at the end of this document.
+    ${includeSolutions ? '3. The Complete Official Answer Key and Step-by-Step Explanations are provided at the end of this document.' : '3. Official Answer Key and Step-by-Step Explanations will be unlocked after submitting your examination attempt.'}
   </div>
 
   <div class="questions-container">
     ${questionsHtml}
   </div>
 
+  ${includeSolutions ? `
   <!-- PART 2: ANSWER KEY & SOLUTIONS (STARTS ON NEW / LAST PAGE) -->
   <div class="page-break" style="page-break-before: always; break-before: page; margin-top: 30px;"></div>
 
@@ -373,6 +386,7 @@ export function downloadMockPaperPDF(test: MockTest) {
   <div class="solutions-container">
     ${solutionsHtml}
   </div>
+  ` : ''}
 
   <script>
     // Automatically open print dialog after styles load

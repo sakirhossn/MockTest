@@ -116,6 +116,14 @@ export async function sendQuestionSetToWebhook(
     };
   }
 
+  if (!questions || questions.length === 0) {
+    return {
+      success: false,
+      durationMs: 0,
+      error: 'Cannot export question set with 0 matching questions. Request rejected to prevent data contamination.',
+    };
+  }
+
   // Construct payload with standard schema
   const payload = {
     event: 'mocktest.question_set.export',
