@@ -22,6 +22,8 @@ import {
   ExternalLink,
   Key,
   Send,
+  HelpCircle,
+  Check,
 } from 'lucide-react';
 import { ApiIntegrationModal } from './ApiIntegrationModal';
 import { SendViaApiModal } from './SendViaApiModal';
@@ -40,6 +42,10 @@ import {
 } from '../../services/storage/questionBankStore';
 import { BankQuestion, QuestionSet, MockTest, ExamCategory } from '../../types/exam';
 import { MathRenderer } from '../common/MathRenderer';
+import { Card } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 
 interface QuestionBankViewProps {
   onStartTest: (test: MockTest) => void;
@@ -241,101 +247,90 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onStartTest 
   const getSourceBadge = (source: string) => {
     switch (source) {
       case 'VERIFIED_PREVIOUS_YEAR':
-        return (
-          <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded text-[10px] font-bold">
-            Verified PYQ
-          </span>
-        );
+        return <Badge variant="mint" size="xs">Verified PYQ</Badge>;
       case 'AI_GENERATED':
-        return (
-          <span className="bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 px-2 py-0.5 rounded text-[10px] font-bold">
-            AI Generated
-          </span>
-        );
+        return <Badge variant="brand" size="xs">AI Generated</Badge>;
       case 'USER_UPLOADED':
-        return (
-          <span className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded text-[10px] font-bold">
-            User Uploaded
-          </span>
-        );
+        return <Badge variant="warning" size="xs">Uploaded</Badge>;
       default:
-        return (
-          <span className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2 py-0.5 rounded text-[10px] font-bold">
-            Standard Practice
-          </span>
-        );
+        return <Badge variant="neutral" size="xs">Standard</Badge>;
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-200">
+    <div className="space-y-8 pb-12 animate-fade-in">
       {/* Page Header & Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-navy-200/80 dark:border-navy-800 pb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="p-2.5 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400">
               <Database className="w-5 h-5" />
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
               Question Bank
             </h1>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Repository of verified questions, past year papers, and custom uploaded question sets.
+          <p className="text-xs sm:text-sm text-navy-500 dark:text-navy-400">
+            Repository of verified questions, past year shift papers, and uploaded question sets.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setIsApiModalOpen(true)}
-            title="API Keys, Cloud REST Endpoints & Webhook Documentation"
-            className="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition flex items-center gap-1.5 shadow-sm active:scale-95"
+            leftIcon={<Key className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />}
           >
-            <Key className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>API Access &amp; Docs</span>
-          </button>
+            API Access &amp; Docs
+          </Button>
 
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleSyncCloud}
             disabled={isSyncing}
-            title="Synchronize Question Bank with Supabase Cloud"
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-xs transition flex items-center gap-1.5 shadow-sm"
+            leftIcon={
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-brand-600' : 'text-navy-400'}`}
+              />
+            }
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-indigo-600 dark:text-indigo-400' : 'text-slate-500'}`} />
-            <span>{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
-          </button>
+            {isSyncing ? 'Syncing...' : 'Sync Cloud'}
+          </Button>
 
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setIsAddModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5"
+            leftIcon={<Plus className="w-4 h-4" />}
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Question</span>
-          </button>
+            Add Question
+          </Button>
 
-          {/* Tab Pill */}
-          <div className="flex items-center p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+          {/* Tab Selector Pill */}
+          <div className="flex items-center p-1 rounded-2xl bg-navy-100/70 dark:bg-navy-800/80 border border-navy-200/60 dark:border-navy-700/60">
             <button
               onClick={() => setActiveTab('EXPLORER')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'EXPLORER'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-navy-900 text-brand-600 dark:text-brand-400 shadow-xs'
+                  : 'text-navy-600 dark:text-navy-400 hover:text-navy-900 dark:hover:text-white'
               }`}
             >
-              <Database className="w-4 h-4" />
+              <Database className="w-3.5 h-3.5" />
               <span>Questions ({questions.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('QUESTION_SETS')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'QUESTION_SETS'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-navy-900 text-brand-600 dark:text-brand-400 shadow-xs'
+                  : 'text-navy-600 dark:text-navy-400 hover:text-navy-900 dark:hover:text-white'
               }`}
             >
-              <Layers className="w-4 h-4" />
-              <span>Question Sets ({questionSets.length})</span>
+              <Layers className="w-3.5 h-3.5" />
+              <span>Sets ({questionSets.length})</span>
             </button>
           </div>
         </div>
@@ -344,123 +339,85 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onStartTest 
       {/* Cloud Sync Status Feedback Banner */}
       {syncFeedback && (
         <div
-          className={`p-4 rounded-2xl border flex items-start justify-between gap-3 text-xs transition animate-in slide-in-from-top-2 duration-200 ${
+          className={`p-4 rounded-2xl border flex items-start justify-between gap-3 text-xs transition animate-slide-up ${
             syncFeedback.success
-              ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
-              : syncFeedback.status === 'TABLE_MISSING' || syncFeedback.status === 'NO_SUPABASE'
-              ? 'bg-amber-50/90 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
-              : 'bg-rose-50/90 border-rose-200 text-rose-900 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+              ? 'bg-mint-50/90 border-mint-200 text-mint-900 dark:bg-mint-950/40 dark:border-mint-800 dark:text-mint-200'
+              : 'bg-amber-50/90 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
           }`}
         >
           <div className="flex items-start gap-2.5">
             {syncFeedback.success ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-mint-600 shrink-0 mt-0.5" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             )}
-            <div className="space-y-1">
-              <span className="font-bold block text-sm">
-                {syncFeedback.success
-                  ? 'Cloud Sync Complete'
-                  : syncFeedback.status === 'NO_SUPABASE'
-                  ? 'Supabase Cloud Not Connected'
-                  : syncFeedback.status === 'TABLE_MISSING'
-                  ? 'Database Table Missing in Supabase'
-                  : syncFeedback.status === 'NOT_LOGGED_IN'
-                  ? 'Authentication Required'
-                  : 'Cloud Sync Failed'}
-              </span>
-              <p className="text-xs opacity-90 leading-relaxed">{syncFeedback.message}</p>
+            <div>
+              <div className="font-bold">{syncFeedback.message}</div>
+              <div className="text-[11px] opacity-80 mt-0.5">
+                Uploaded: {syncFeedback.uploadedSets} sets &bull; Downloaded: {syncFeedback.downloadedSets} sets
+              </div>
             </div>
           </div>
-
           <button
             onClick={() => setSyncFeedback(null)}
-            className="p-1 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5 transition shrink-0"
+            className="text-navy-400 hover:text-navy-600 dark:hover:text-navy-200"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* TAB 1: QUESTION EXPLORER */}
+      {/* Tab 1: Questions Explorer */}
       {activeTab === 'EXPLORER' && (
         <div className="space-y-6">
-          {/* Search & Filter Toolbar */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search question text, formulas, or topics..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition"
-              />
-            </div>
+          {/* Search & Filters Card */}
+          <Card className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col md:flex-row items-center gap-3">
+              {/* Search Bar */}
+              <div className="relative flex-1 w-full">
+                <Search className="w-4 h-4 text-navy-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search questions by topic, formula, or keyword..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                />
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                  Examination
-                </label>
+              {/* Filters */}
+              <div className="flex items-center gap-2 w-full md:w-auto flex-wrap">
                 <select
                   value={selectedExam}
                   onChange={(e) => setSelectedExam(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-800 text-xs font-semibold text-navy-800 dark:text-navy-200 focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  aria-label="Filter by Exam"
                 >
-                  <option value="ALL">All Examinations</option>
+                  <option value="ALL">All Exams</option>
                   {EXAM_PRESETS.map((e) => (
                     <option key={e.slug} value={e.slug}>
                       {e.name}
                     </option>
                   ))}
                 </select>
-              </div>
 
-              <div>
-                <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                  Question Set
-                </label>
-                <select
-                  value={selectedSetFilter}
-                  onChange={(e) => setSelectedSetFilter(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-                >
-                  <option value="ALL">All Question Sets</option>
-                  {questionSets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                  Source
-                </label>
                 <select
                   value={selectedSource}
                   onChange={(e) => setSelectedSource(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-800 text-xs font-semibold text-navy-800 dark:text-navy-200 focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  aria-label="Filter by Source"
                 >
                   <option value="ALL">All Sources</option>
-                  <option value="VERIFIED_PREVIOUS_YEAR">Verified Previous Year</option>
-                  <option value="USER_UPLOADED">User Uploaded (Sets)</option>
+                  <option value="VERIFIED_PREVIOUS_YEAR">Verified PYQs</option>
                   <option value="AI_GENERATED">AI Generated</option>
-                  <option value="DEMO">Standard Practice</option>
+                  <option value="USER_UPLOADED">User Uploaded</option>
                 </select>
-              </div>
 
-              <div>
-                <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                  Difficulty
-                </label>
                 <select
                   value={selectedDifficulty}
                   onChange={(e) => setSelectedDifficulty(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50/50 dark:bg-navy-800 text-xs font-semibold text-navy-800 dark:text-navy-200 focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  aria-label="Filter by Difficulty"
                 >
                   <option value="ALL">All Difficulties</option>
                   <option value="easy">Easy</option>
@@ -469,535 +426,382 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onStartTest 
                 </select>
               </div>
             </div>
-          </div>
 
-          {/* Results Summary Bar */}
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
-            <span>Found {filteredQuestions.length} questions matching filters</span>
-            {filteredQuestions.length > 0 && (
-              <button
-                onClick={handleStartFilteredMock}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-1 shadow-sm"
+            {/* Quick Practice Bar */}
+            <div className="flex items-center justify-between pt-2 border-t border-navy-100 dark:border-navy-800 flex-wrap gap-2 text-xs">
+              <span className="text-navy-500 dark:text-navy-400">
+                Found <strong>{filteredQuestions.length}</strong> matching questions in pool
+              </span>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="mint"
+                  size="xs"
+                  onClick={handleStartFilteredMock}
+                  disabled={filteredQuestions.length === 0}
+                  leftIcon={<Play className="w-3.5 h-3.5 fill-current" />}
+                >
+                  Start Practice ({Math.min(mockQuestionCount, filteredQuestions.length)} Qs)
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          {/* Question Cards List */}
+          {filteredQuestions.length === 0 ? (
+            <Card className="p-12 text-center space-y-3">
+              <Database className="w-10 h-10 text-navy-300 dark:text-navy-600 mx-auto" />
+              <h3 className="font-bold text-base text-navy-900 dark:text-white">
+                No Questions Found
+              </h3>
+              <p className="text-xs text-navy-500 max-w-sm mx-auto">
+                No questions match your filter query. Reset your search or generate a new mock test.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedExam('ALL');
+                  setSelectedSource('ALL');
+                  setSelectedDifficulty('ALL');
+                }}
               >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Test Current Filter ({Math.min(filteredQuestions.length, 10)} Qs)</span>
-              </button>
-            )}
-          </div>
-
-          {/* Questions List */}
-          <div className="space-y-4">
-            {loadingQuestions ? (
-              <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-400">Loading questions from bank...</p>
-              </div>
-            ) : filteredQuestions.length === 0 ? (
-              <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-                <p className="text-slate-700 dark:text-slate-300 font-semibold text-sm">
-                  No questions match your filter criteria.
-                </p>
-                <p className="text-slate-400 text-xs">
-                  Try adjusting filters or upload new papers via the AI Mock Generator.
-                </p>
-              </div>
-            ) : (
-              filteredQuestions.map((q, idx) => {
+                Reset Filters
+              </Button>
+            </Card>
+          ) : (
+            <div className="space-y-3.5">
+              {filteredQuestions.map((q, idx) => {
                 const isExpanded = expandedQuestionId === q.id;
 
                 return (
-                  <div
-                    key={q.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-extrabold text-slate-900 dark:text-white">#{idx + 1}</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300">
-                          {q.examSlug.replace(/_/g, ' ').toUpperCase()} • {q.subjectSlug?.replace(/_/g, ' ')}
-                        </span>
-                        {q.topicSlug && (
-                          <span className="text-slate-400 text-[11px]">({q.topicSlug})</span>
-                        )}
-                        {q.sourcePage && (
-                          <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px] text-slate-500">
-                            Page {q.sourcePage}
+                  <Card key={q.id} className="p-5 space-y-3 transition hover:shadow-subtle">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1.5 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-xs text-brand-600 dark:text-brand-400">
+                            #{idx + 1}
                           </span>
-                        )}
+                          <Badge variant="brand" size="xs">
+                            {q.examSlug.toUpperCase()}
+                          </Badge>
+                          {q.subjectSlug && (
+                            <Badge variant="neutral" size="xs">
+                              {q.subjectSlug}
+                            </Badge>
+                          )}
+                          {getSourceBadge(q.sourceType || '')}
+                        </div>
+
+                        <div className="text-sm font-semibold text-navy-900 dark:text-white leading-relaxed pt-1">
+                          <MathRenderer text={q.questionText} />
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {getSourceBadge(q.sourceType)}
-                        <span className="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
-                          {q.difficulty}
-                        </span>
-                        <button
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setExpandedQuestionId(isExpanded ? null : q.id)}
+                          leftIcon={isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        >
+                          {isExpanded ? 'Hide' : 'Options'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={(e) => handleDeleteQuestion(q.id, e)}
-                          className="text-slate-400 hover:text-rose-600 p-1 transition"
-                          title="Delete from Bank"
+                          title="Delete from bank"
+                          className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1.5"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
-                    <div className="text-sm sm:text-base text-slate-900 dark:text-white leading-relaxed font-medium">
-                      <MathRenderer text={q.questionText} />
-                    </div>
+                    {/* Expanded Options & Explanation */}
+                    {isExpanded && (
+                      <div className="pt-3 border-t border-navy-100 dark:border-navy-800 space-y-3 animate-slide-up">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          {q.options.map((opt, optIdx) => {
+                            const isCorrect = q.correctAnswer === optIdx;
+                            const letter = String.fromCharCode(65 + optIdx);
 
-                    {/* Collapsible Options & Explanation */}
-                    <div className="pt-2">
-                      <button
-                        onClick={() => setExpandedQuestionId(isExpanded ? null : q.id)}
-                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
-                      >
-                        <span>{isExpanded ? 'Hide Solution' : 'View Options & Solution'}</span>
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
-
-                      {isExpanded && (
-                        <div className="mt-3 space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800 animate-in fade-in duration-150">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                            {q.options.map((opt, oIdx) => {
-                              const isCorrect = oIdx === q.correctAnswer;
-                              const optChar = String.fromCharCode(65 + oIdx);
-
-                              return (
-                                <div
-                                  key={oIdx}
-                                  className={`p-2.5 rounded-xl border flex items-start gap-2 ${
-                                    isCorrect
-                                      ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 font-bold'
-                                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                            return (
+                              <div
+                                key={optIdx}
+                                className={`p-2.5 rounded-xl border flex items-start gap-2 ${
+                                  isCorrect
+                                    ? 'border-mint-500 bg-mint-50/70 dark:bg-mint-950/40 text-mint-900 dark:text-mint-200'
+                                    : 'border-navy-200 dark:border-navy-750 bg-navy-50/50 dark:bg-navy-850/50 text-navy-800 dark:text-navy-300'
+                                }`}
+                              >
+                                <span
+                                  className={`w-5 h-5 rounded flex items-center justify-center font-bold text-[10px] shrink-0 ${
+                                    isCorrect ? 'bg-mint-500 text-white' : 'bg-navy-200 dark:bg-navy-700 text-navy-600'
                                   }`}
                                 >
-                                  <span className="font-bold text-slate-400">{optChar}.</span>
-                                  <div className="flex-1">
-                                    <MathRenderer text={opt} />
-                                  </div>
-                                  {isCorrect && (
-                                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                                      ✓ Correct
-                                    </span>
-                                  )}
+                                  {letter}
+                                </span>
+                                <div className="pt-0.5 flex-1">
+                                  <MathRenderer text={opt} />
                                 </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                            <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                              Solution Explanation:
-                            </span>
-                            <div className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                              <MathRenderer text={q.explanation} />
-                            </div>
-                          </div>
+                                {isCorrect && <Check className="w-3.5 h-3.5 text-mint-600 shrink-0 mt-0.5" />}
+                              </div>
+                            );
+                          })}
                         </div>
-                      )}
-                    </div>
-                  </div>
+
+                        {q.explanation && (
+                          <div className="p-3 rounded-xl bg-navy-50 dark:bg-navy-850 border border-navy-200 dark:border-navy-800 text-xs text-navy-600 dark:text-navy-300">
+                            <strong>Explanation:</strong> <MathRenderer text={q.explanation} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </Card>
                 );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: MY QUESTION SETS */}
-      {activeTab === 'QUESTION_SETS' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                Master Question Sets ({questionSets.length})
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Complete mock papers saved locally or synchronized across your devices.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label className="cursor-pointer px-3.5 py-1.5 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
-                <Upload className="w-3.5 h-3.5" />
-                <span>Import Set JSON</span>
-                <input
-                  type="file"
-                  accept=".json"
-                  className="hidden"
-                  onChange={handleImportJSONFile}
-                />
-              </label>
-            </div>
-          </div>
-
-          {loadingSets ? (
-            <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-              <p className="text-xs text-slate-400">Loading your question sets...</p>
-            </div>
-          ) : questionSets.length === 0 ? (
-            <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
-                <FileText className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                No Question Sets Saved Yet
-              </h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                When you extract exams via PDF or OCR in the Exam Generator, you can save them directly into your Question Bank as reusable Question Sets.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {questionSets.map((set) => (
-                <div
-                  key={set.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
-                        READY FOR PRACTICE
-                      </span>
-                      <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {new Date(set.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
-                      {set.name}
-                    </h3>
-
-                    <div className="flex flex-wrap gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {set.examSlug.replace(/_/g, ' ').toUpperCase()}
-                      </span>
-                      {set.subjectSlug && (
-                        <>
-                          <span>•</span>
-                          <span>{set.subjectSlug}</span>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2 text-center text-xs">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Questions</span>
-                        <span className="font-extrabold text-slate-800 dark:text-slate-200">{set.questionCount}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 block">Status</span>
-                        <span className="font-extrabold text-emerald-600 dark:text-emerald-400">Available</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        onClick={() => {
-                          setSelectedSetFilter(set.id);
-                          setActiveTab('EXPLORER');
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-1"
-                        title="View questions in explorer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-slate-500" />
-                        <span>View</span>
-                      </button>
-
-                      <button
-                        onClick={() => downloadQuestionSetJSON(set.id)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1"
-                        title="Download Question Set as JSON to transfer to mobile or backup"
-                      >
-                        <Download className="w-3.5 h-3.5 text-indigo-500" />
-                        <span>Export</span>
-                      </button>
-
-                      <button
-                        onClick={() => setApiSendModalSet(set)}
-                        className="px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/60 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 transition"
-                        title="Send Question Set to Another Project via Webhook API"
-                      >
-                        <Send className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Send API</span>
-                      </button>
-
-                      <button
-                        onClick={(e) => handleDeleteSet(set.id, e)}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                        title="Delete Set"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setMockModalSet(set);
-                          setMockQuestionCount(Math.min(10, set.questionCount));
-                        }}
-                        className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition flex items-center gap-1"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Generate Mock</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleStartSetTest(set)}
-                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>Start Test</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+              })}
             </div>
           )}
         </div>
       )}
 
-      {/* GENERATE MOCK MODAL */}
-      {mockModalSet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                Generate Mock from Set
-              </h3>
-              <button
-                onClick={() => setMockModalSet(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Tab 2: Question Sets */}
+      {activeTab === 'QUESTION_SETS' && (
+        <div className="space-y-4">
+          <Card className="p-5">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-navy-100 dark:border-navy-800">
+              <div>
+                <h3 className="font-extrabold text-base text-navy-900 dark:text-white">
+                  Managed Question Sets ({questionSets.length})
+                </h3>
+                <p className="text-xs text-navy-500 dark:text-navy-400">
+                  Custom collections and batch-uploaded question papers.
+                </p>
+              </div>
 
-            <div className="space-y-1">
-              <p className="text-xs text-slate-500 font-medium">Selected Question Set:</p>
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{mockModalSet.name}</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                Number of Questions
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {[10, 20, mockModalSet.questionCount].map((cnt) => (
-                  <button
-                    key={cnt}
-                    onClick={() => setMockQuestionCount(cnt)}
-                    className={`py-2 rounded-xl text-xs font-bold transition border ${
-                      mockQuestionCount === cnt
-                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300'
-                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {cnt === mockModalSet.questionCount ? `All (${cnt})` : `${cnt} Qs`}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer inline-flex items-center justify-center font-semibold rounded-xl transition-all px-3 py-2 text-xs gap-1.5 border border-navy-200 dark:border-navy-700 bg-white dark:bg-navy-800 hover:bg-navy-50 text-navy-700 dark:text-navy-300">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import JSON Set</span>
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={handleImportJSONFile}
+                    className="sr-only"
+                  />
+                </label>
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end gap-3">
-              <button
-                onClick={() => setMockModalSet(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  const s = mockModalSet;
-                  const c = mockQuestionCount;
-                  setMockModalSet(null);
-                  handleStartSetTest(s, c);
-                }}
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Start Mock Test</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ADD QUESTION MODAL */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                Add Custom Question to Bank
-              </h3>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateCustomQuestion} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Exam Category
-                  </label>
-                  <select
-                    value={newQExam}
-                    onChange={(e) => setNewQExam(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    {EXAM_PRESETS.map((e) => (
-                      <option key={e.slug} value={e.slug}>
-                        {e.name}
-                      </option>
+            {questionSets.length === 0 ? (
+              <div className="p-10 text-center space-y-2">
+                <Layers className="w-8 h-8 text-navy-300 dark:text-navy-600 mx-auto" />
+                <p className="text-xs text-navy-500">
+                  No custom question sets found. Upload a document or export from the generator to create sets.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto pt-3">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-navy-200/80 dark:border-navy-800 text-navy-400 font-semibold">
+                      <th className="pb-3">Set Name</th>
+                      <th className="pb-3 text-center">Exam Pattern</th>
+                      <th className="pb-3 text-center">Questions</th>
+                      <th className="pb-3 text-center">Status</th>
+                      <th className="pb-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-navy-100 dark:divide-navy-800">
+                    {questionSets.map((set) => (
+                      <tr key={set.id} className="hover:bg-navy-50/50 dark:hover:bg-navy-850/50 transition">
+                        <td className="py-3.5">
+                          <div className="font-bold text-navy-900 dark:text-white">{set.name}</div>
+                          <div className="text-[10px] text-navy-400">
+                            Created {new Date(set.createdAt).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="py-3.5 text-center">
+                          <Badge variant="brand" size="xs">
+                            {set.examSlug.toUpperCase()}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 text-center font-bold text-navy-900 dark:text-white">
+                          {set.questionCount} Qs
+                        </td>
+                        <td className="py-3.5 text-center">
+                          <Badge variant="mint" size="xs" dot>
+                            {set.status || 'Verified'}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            onClick={() => handleStartSetTest(set)}
+                            leftIcon={<Play className="w-3 h-3 fill-current" />}
+                          >
+                            Take Mock
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => downloadQuestionSetJSON(set.id)}
+                            title="Export as JSON"
+                          >
+                            <Download className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setApiSendModalSet(set)}
+                            title="Export via Webhook"
+                          >
+                            <Send className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={(e) => handleDeleteSet(set.id, e)}
+                            className="text-rose-500 hover:text-rose-700"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
                     ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Difficulty
-                  </label>
-                  <select
-                    value={newQDifficulty}
-                    onChange={(e) => setNewQDifficulty(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
-                  </select>
-                </div>
+                  </tbody>
+                </table>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Subject Name
-                  </label>
-                  <input
-                    type="text"
-                    value={newQSubject}
-                    onChange={(e) => setNewQSubject(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                    placeholder="e.g. Mathematics"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Topic
-                  </label>
-                  <input
-                    type="text"
-                    value={newQTopic}
-                    onChange={(e) => setNewQTopic(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                    placeholder="e.g. Percentages"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Question Text (supports LaTeX $formula$)
-                </label>
-                <textarea
-                  rows={3}
-                  value={newQText}
-                  onChange={(e) => setNewQText(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
-                  placeholder="Enter the question text..."
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block font-bold text-slate-700 dark:text-slate-300">
-                  Options & Correct Answer
-                </label>
-                {newQOptions.map((opt, oIdx) => (
-                  <div key={oIdx} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="correctOption"
-                      checked={newQCorrect === oIdx}
-                      onChange={() => setNewQCorrect(oIdx as 0 | 1 | 2 | 3)}
-                      className="cursor-pointer"
-                      title="Mark as correct answer"
-                    />
-                    <span className="font-bold text-slate-400">{String.fromCharCode(65 + oIdx)}.</span>
-                    <input
-                      type="text"
-                      value={opt}
-                      onChange={(e) => {
-                        const updated: [string, string, string, string] = [...newQOptions];
-                        updated[oIdx] = e.target.value;
-                        setNewQOptions(updated);
-                      }}
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                      required
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Explanation / Solution
-                </label>
-                <textarea
-                  rows={2}
-                  value={newQExplanation}
-                  onChange={(e) => setNewQExplanation(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  placeholder="Explain why the correct answer is right..."
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-sm"
-                >
-                  Save Question
-                </button>
-              </div>
-            </form>
-          </div>
+            )}
+          </Card>
         </div>
       )}
 
-      {/* API Integration Hub Modal */}
+      {/* Add Custom Question Modal */}
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        maxWidth="lg"
+        title="Add Custom MCQ to Question Bank"
+        description="Enter question text, 4 choices, and mark the correct choice."
+      >
+        <form onSubmit={handleCreateCustomQuestion} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 mb-1">
+                Exam Category
+              </label>
+              <select
+                value={newQExam}
+                onChange={(e) => setNewQExam(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white"
+              >
+                {EXAM_PRESETS.map((e) => (
+                  <option key={e.slug} value={e.slug}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 mb-1">
+                Subject
+              </label>
+              <input
+                type="text"
+                value={newQSubject}
+                onChange={(e) => setNewQSubject(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 mb-1">
+              Question Text (Supports LaTeX)
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={newQText}
+              onChange={(e) => setNewQText(e.target.value)}
+              placeholder="e.g. Find the roots of the equation x^2 - 5x + 6 = 0"
+              className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300">
+              Options (Select radio for correct answer)
+            </label>
+            {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
+              <div key={letter} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="custom-correct-ans"
+                  checked={newQCorrect === optIdx}
+                  onChange={() => setNewQCorrect(optIdx as any)}
+                  className="w-4 h-4 text-mint-600 accent-mint-600 cursor-pointer"
+                />
+                <span className="text-xs font-bold text-navy-500 w-4">({letter})</span>
+                <input
+                  type="text"
+                  required
+                  value={newQOptions[optIdx]}
+                  onChange={(e) => {
+                    const updated = [...newQOptions] as [string, string, string, string];
+                    updated[optIdx] = e.target.value;
+                    setNewQOptions(updated);
+                  }}
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-navy-700 dark:text-navy-300 mb-1">
+              Step-by-Step Explanation
+            </label>
+            <textarea
+              rows={2}
+              value={newQExplanation}
+              onChange={(e) => setNewQExplanation(e.target.value)}
+              placeholder="Explain the solution steps..."
+              className="w-full px-3 py-2 rounded-xl border border-navy-200 dark:border-navy-700 bg-navy-50 dark:bg-navy-800 text-xs text-navy-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-navy-100 dark:border-navy-800">
+            <Button variant="outline" size="sm" type="button" onClick={() => setIsAddModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" type="submit">
+              Save to Bank
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Sub-Modals */}
       <ApiIntegrationModal
         isOpen={isApiModalOpen}
         onClose={() => setIsApiModalOpen(false)}
         questionSets={questionSets}
       />
 
-      {/* Send Question Set via Webhook API Modal */}
-      <SendViaApiModal
-        isOpen={!!apiSendModalSet}
-        onClose={() => setApiSendModalSet(null)}
-        questionSet={apiSendModalSet}
-        questions={questions}
-      />
+      {apiSendModalSet && (
+        <SendViaApiModal
+          isOpen={!!apiSendModalSet}
+          onClose={() => setApiSendModalSet(null)}
+          questionSet={apiSendModalSet}
+          questions={questions}
+        />
+      )}
     </div>
   );
 };

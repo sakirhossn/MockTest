@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ExternalLink, CheckCircle2, Shield, Clock, BookOpen, ChevronRight, X, Sparkles, Layers } from 'lucide-react';
 import { EXAM_PRESETS } from '../../data/examPresets';
 import { ExamPreset, ExamStageConfig } from '../../types/exam';
+import { Card } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 
 interface ExamPatternViewProps {
   onSelectStageForTest: (exam: ExamPreset, stage: ExamStageConfig) => void;
@@ -24,27 +28,27 @@ export const ExamPatternView: React.FC<ExamPatternViewProps> = ({ onSelectStageF
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-200">
+    <div className="space-y-8 pb-12 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-navy-200/80 dark:border-navy-800 pb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="p-2.5 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400">
               <BookOpen className="w-5 h-5" />
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              Exam Patterns & Syllabi
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
+              Exam Patterns &amp; Syllabi
             </h1>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-navy-500 dark:text-navy-400">
             Officially verified marking schemes, negative penalties, and syllabus configurations for Indian competitive exams.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 self-start sm:self-auto">
-          <Shield className="w-4 h-4" />
-          <span>Verified Government Notices</span>
-        </div>
+        <Badge variant="mint" size="md">
+          <Shield className="w-4 h-4 mr-1.5" />
+          Verified Official Notifications
+        </Badge>
       </div>
 
       {/* Category Filter Tabs */}
@@ -58,8 +62,8 @@ export const ExamPatternView: React.FC<ExamPatternViewProps> = ({ onSelectStageF
               onClick={() => setSelectedCategory(cat)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
                 isSelected
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/25'
+                  : 'bg-white dark:bg-navy-900 text-navy-700 dark:text-navy-300 border border-navy-200/80 dark:border-navy-800 hover:bg-navy-50 dark:hover:bg-navy-850'
               }`}
             >
               <span>{cat.replace('_', ' ')}</span>
@@ -67,7 +71,7 @@ export const ExamPatternView: React.FC<ExamPatternViewProps> = ({ onSelectStageF
                 className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                   isSelected
                     ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    : 'bg-navy-100 dark:bg-navy-800 text-navy-600 dark:text-navy-400'
                 }`}
               >
                 {count}
@@ -80,20 +84,21 @@ export const ExamPatternView: React.FC<ExamPatternViewProps> = ({ onSelectStageF
       {/* Exam Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredExams.map((exam) => (
-          <div
+          <Card
             key={exam.id}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+            hoverable
+            className="p-6 flex flex-col justify-between space-y-5"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900/50">
+                <Badge variant="brand" size="xs">
                   {exam.category.replace('_', ' ')}
-                </span>
+                </Badge>
                 <a
                   href={exam.officialUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 transition"
+                  className="text-xs text-navy-400 hover:text-brand-600 dark:hover:text-brand-400 flex items-center gap-1 transition"
                   title="Official Commission Portal"
                 >
                   <span>Portal</span>
@@ -101,166 +106,126 @@ export const ExamPatternView: React.FC<ExamPatternViewProps> = ({ onSelectStageF
                 </a>
               </div>
 
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-extrabold text-navy-900 dark:text-white leading-tight">
                 {exam.name}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed line-clamp-2">
+              <p className="text-xs text-navy-500 dark:text-navy-400 mt-1 leading-relaxed">
                 {exam.description}
               </p>
 
-              {/* Stages List */}
-              <div className="mt-5 space-y-3">
-                <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500 tracking-wider">
-                  Available Stages & Patterns
-                </p>
-                {exam.stages.map((stg) => (
-                  <div
-                    key={stg.id}
-                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 text-xs space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between font-bold text-slate-800 dark:text-slate-200">
-                      <span>{stg.stageName}</span>
-                      <span className="text-[10px] bg-slate-200/70 dark:bg-slate-750 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded font-mono">
-                        {stg.notificationVersion}
+              {/* Stages Summary */}
+              <div className="mt-4 pt-3 border-t border-navy-100 dark:border-navy-800/80 space-y-2">
+                <span className="text-[11px] font-bold text-navy-400 uppercase tracking-wider">
+                  Official Stages ({exam.stages.length})
+                </span>
+                <div className="space-y-1.5">
+                  {exam.stages.map((stage) => (
+                    <div
+                      key={stage.id}
+                      className="flex items-center justify-between text-xs p-2 rounded-xl bg-navy-50/60 dark:bg-navy-850/60 border border-navy-200/50 dark:border-navy-800/50 font-medium"
+                    >
+                      <span className="font-bold text-navy-900 dark:text-white">{stage.stageName}</span>
+                      <span className="text-navy-500 text-[11px]">
+                        {stage.totalQuestions} Qs &bull; {stage.durationMinutes}m &bull; +{stage.marksPerCorrect} / -{stage.negativeMarkPerWrong.toFixed(2)}
                       </span>
                     </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-slate-500 dark:text-slate-400 text-[11px] pt-1">
-                      <div>
-                        <span className="block text-slate-400 text-[10px]">Questions</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">
-                          {stg.totalQuestions} Qs
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-slate-400 text-[10px]">Duration</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">
-                          {stg.durationMinutes}m
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-slate-400 text-[10px]">Neg. Mark</span>
-                        <span className="font-bold text-rose-600 dark:text-rose-400">
-                          -{stg.negativeMarkPerWrong.toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="pt-2.5 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-                      <button
-                        onClick={() => setSelectedExam(exam)}
-                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                      >
-                        Inspect Syllabus
-                      </button>
-                      <button
-                        onClick={() => onSelectStageForTest(exam, stg)}
-                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg font-bold text-xs transition flex items-center gap-1 shadow-sm"
-                      >
-                        <span>Start Test</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedExam(exam)}
+              rightIcon={<ChevronRight className="w-4 h-4" />}
+              className="w-full"
+            >
+              Inspect Complete Syllabus
+            </Button>
+          </Card>
         ))}
       </div>
 
-      {/* Syllabus Modal */}
+      {/* Syllabus Inspection Modal */}
       {selectedExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                  {selectedExam.name} Official Syllabus & Rules
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{selectedExam.description}</p>
-              </div>
-              <button
-                onClick={() => setSelectedExam(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+        <Modal
+          isOpen={!!selectedExam}
+          onClose={() => setSelectedExam(null)}
+          maxWidth="2xl"
+          title={`${selectedExam.name} Official Syllabus & Rules`}
+          description={selectedExam.description}
+        >
+          <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-1">
             {selectedExam.stages.map((stage) => (
               <div key={stage.id} className="space-y-4">
-                <div className="p-3.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="p-4 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200/80 dark:border-brand-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
-                    <span className="font-extrabold text-indigo-900 dark:text-indigo-200 text-sm">
+                    <h4 className="font-extrabold text-brand-900 dark:text-brand-200 text-sm">
                       {stage.stageName}
-                    </span>
-                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">{stage.sourceTitle}</p>
+                    </h4>
+                    <p className="text-navy-500 dark:text-navy-400 mt-0.5">{stage.sourceTitle}</p>
                   </div>
                   <div className="text-right">
-                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold block">
+                    <Badge variant="mint" size="xs">
                       Verified: {stage.verificationDate}
-                    </span>
-                    <span className="text-slate-400 text-[10px]">{stage.notificationVersion}</span>
+                    </Badge>
+                    <span className="text-navy-400 text-[10px] block mt-1">{stage.notificationVersion}</span>
                   </div>
                 </div>
 
+                {/* Subjects */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    Subject Distribution & Topics
-                  </h4>
+                  <h5 className="text-xs font-bold uppercase tracking-wider text-navy-400 dark:text-navy-500">
+                    Subject Allocation &amp; Topics
+                  </h5>
                   {stage.subjects.map((sub) => (
-                    <div
-                      key={sub.id}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 space-y-2 text-xs"
-                    >
-                      <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                    <Card key={sub.id} className="p-4 space-y-2 text-xs">
+                      <div className="flex items-center justify-between font-bold text-navy-900 dark:text-white">
                         <span>{sub.name}</span>
-                        <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                          {sub.questionCount} Qs ({sub.questionCount * sub.marksPerQuestion} Marks)
-                          {sub.durationMinutes ? ` • ${sub.durationMinutes} min limit` : ''}
+                        <span className="text-brand-600 dark:text-brand-400 font-semibold">
+                          {sub.questionCount} Questions ({sub.questionCount * sub.marksPerQuestion} Marks)
+                          {sub.durationMinutes ? ` &bull; ${sub.durationMinutes}m limit` : ''}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 pt-1">
-                        {sub.topics.map((top, idx) => (
+                        {sub.topics.map((topic, tIdx) => (
                           <span
-                            key={idx}
-                            className="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700"
+                            key={tIdx}
+                            className="bg-navy-50 dark:bg-navy-800 text-navy-700 dark:text-navy-300 text-[11px] px-2.5 py-1 rounded-lg border border-navy-200 dark:border-navy-700 font-medium"
                           >
-                            {top}
+                            {topic}
                           </span>
                         ))}
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
 
                 <div className="pt-2 flex justify-end">
-                  <button
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={() => {
-                      const ex = selectedExam;
+                      const exam = selectedExam;
                       setSelectedExam(null);
-                      onSelectStageForTest(ex, stage);
+                      onSelectStageForTest(exam, stage);
                     }}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
+                    leftIcon={<Sparkles className="w-4 h-4" />}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Create Mock Test for {stage.stageName}</span>
-                  </button>
+                    Start Mock Test for {stage.stageName}
+                  </Button>
                 </div>
               </div>
             ))}
 
-            <div className="pt-4 flex justify-end border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => setSelectedExam(null)}
-                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition"
-              >
+            <div className="pt-4 flex justify-end border-t border-navy-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" onClick={() => setSelectedExam(null)}>
                 Close
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

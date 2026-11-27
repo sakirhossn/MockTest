@@ -48,8 +48,10 @@ A modern, mobile-responsive, SPA-style AI Mock Test Web Application designed for
 - **Hardened Supabase RLS**: Zero-trust PostgreSQL Row Level Security enforcing `auth.uid() = user_id` across all operations, with explicit `is_public = true` opt-in for shared sets.
 - **Webhook Boundary Protection**: Strict set filtering in `SendViaApiModal` eliminates accidental question leaks from other tests.
 
-### 6. 📱 Mobile Ergonomics & Modern UI
-- **44px Minimum Touch Targets**: Mobile option cards, action buttons, and palette selectors strictly follow touch target accessibility standards.
+### 6. 📱 Premium Modern EdTech SaaS UI & Mobile Ergonomics
+- **Visual Design System**: Modern, clean EdTech SaaS aesthetic featuring Indigo (`#4F46E5`) as primary brand color, crisp Navy (`#111827`) typography, Mint (`#10B981`) success states, and an off-white (`#F8FAFC`) page background with fully functional dark mode.
+- **Reusable Component Architecture**: Robust, accessible UI system with `Button`, `Card`, `Badge`, and `Modal` components supporting unified design tokens and responsive states.
+- **44px Minimum Touch Targets**: Mobile option cards, action buttons, and palette selectors strictly adhere to WCAG 2.2 touch target accessibility standards.
 - **KaTeX Formula Protection**: Responsive horizontal scroll containers prevent wide math equations and chemistry formulas from breaking mobile viewports.
 - **Reduced Motion & Print CSS**: Automatic support for `@media (prefers-reduced-motion: reduce)` and `@media print` clean page breaks.
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, Sparkles, ShieldCheck } from 'lucide-react';
 import { Navbar } from './components/common/Navbar';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { ExamPortal } from './components/exam/ExamPortal';
@@ -11,6 +11,9 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ExamPatternView } from './components/syllabus/ExamPatternView';
 import { QuestionBankView } from './components/questionBank/QuestionBankView';
 import { PYQView } from './components/pyq/PYQView';
+import { Modal } from './components/ui/Modal';
+import { Button } from './components/ui/Button';
+import { Badge } from './components/ui/Badge';
 import { ExamCategory, MockTest, TestResult, ExamPreset, ExamStageConfig } from './types/exam';
 import { PRELOADED_TESTS, EXAM_CONFIGS } from './data/mockExams';
 import {
@@ -278,84 +281,93 @@ export const App: React.FC = () => {
 
       {/* Footer (Hidden in exam mode) */}
       {currentView !== 'exam' && (
-        <footer className="border-t border-slate-200 dark:border-slate-800 py-6 bg-white dark:bg-slate-900 transition-colors text-center text-xs text-slate-500 dark:text-slate-400 no-print">
-          <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-800 dark:text-slate-200">MockMaster AI</span>
+        <footer className="border-t border-navy-200/80 dark:border-navy-800 py-6 bg-white dark:bg-navy-950 transition-colors text-center text-xs text-navy-500 dark:text-navy-400 no-print mt-auto">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-medium">
+              <span className="font-bold text-navy-900 dark:text-white">MockMaster AI</span>
               <span>•</span>
               <span>RRB NTPC, SSC CGL/CHSL, IBPS PO, WBPSC Exam Simulator</span>
             </div>
-            <div className="text-slate-400">
-              Zero-Server Client-Side Architecture • Free Hosting Ready (GitHub Pages / Vercel)
+            <div className="text-navy-400 dark:text-navy-500 text-[11px] flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-mint-500"></span>
+              <span>Zero-Server Client-Side Engine • Free Serverless Architecture</span>
             </div>
           </div>
         </footer>
       )}
 
       {/* Confirmation Modal before starting test */}
-      {confirmExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-                <HelpCircle className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                  Start {EXAM_CONFIGS.find((c) => c.id === confirmExam)?.shortName} Mock Test?
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Please confirm to begin the timed test session.
-                </p>
-              </div>
+      <Modal
+        isOpen={!!confirmExam}
+        onClose={() => setConfirmExam(null)}
+        maxWidth="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400">
+              <HelpCircle className="w-5 h-5" />
             </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 border border-slate-200 dark:border-slate-800">
-              <div className="flex justify-between">
-                <span>Duration:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.durationMinutes ||
-                   EXAM_CONFIGS.find((c) => c.id === confirmExam)?.durationMinutes || 60} Minutes
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Total Questions:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.questions.length ||
-                   getBankQuestions({ examSlug: confirmExam || '' }).length || 10} MCQs
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Marking Scheme:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  +{EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1} | -{( (EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1) * (EXAM_CONFIGS.find((c) => c.id === confirmExam)?.negativeMarkRatio || 0.25) ).toFixed(2)} Neg
-                </span>
-              </div>
+            <span>Start {confirmExam ? EXAM_CONFIGS.find((c) => c.id === confirmExam)?.shortName : ''} Mock Test?</span>
+          </div>
+        }
+        description="Review test parameters before entering the distraction-free exam portal."
+      >
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-navy-50 dark:bg-navy-850/60 border border-navy-200 dark:border-navy-800 text-xs text-navy-700 dark:text-navy-300 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-navy-500 dark:text-navy-400">Duration Limit:</span>
+              <span className="font-bold text-navy-900 dark:text-white">
+                {confirmExam
+                  ? PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.durationMinutes ||
+                    EXAM_CONFIGS.find((c) => c.id === confirmExam)?.durationMinutes || 60
+                  : 60} Minutes
+              </span>
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setConfirmExam(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const cat = confirmExam;
-                  setConfirmExam(null);
-                  handleStartPreloadedExam(cat);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-500/20 transition"
-              >
-                Yes, Start Mock Test
-              </button>
+            <div className="flex items-center justify-between">
+              <span className="text-navy-500 dark:text-navy-400">Total Questions:</span>
+              <span className="font-bold text-navy-900 dark:text-white">
+                {confirmExam
+                  ? PRELOADED_TESTS.find((t) => t.examType === confirmExam)?.questions.length ||
+                    getBankQuestions({ examSlug: confirmExam || '' }).length || 10
+                  : 10} MCQs
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-navy-500 dark:text-navy-400">Marking Scheme:</span>
+              <span className="font-bold text-navy-900 dark:text-white">
+                +{confirmExam ? EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1 : 1} Correct &bull; -{confirmExam ? (((EXAM_CONFIGS.find((c) => c.id === confirmExam)?.marksPerQuestion || 1) * (EXAM_CONFIGS.find((c) => c.id === confirmExam)?.negativeMarkRatio || 0.25)).toFixed(2)) : '0.25'} Negative
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-navy-500 dark:text-navy-400">Attempt Recovery:</span>
+              <Badge variant="mint" size="xs" dot>
+                Authoritative Resume Active
+              </Badge>
             </div>
           </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-navy-100 dark:border-navy-800">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmExam(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const cat = confirmExam;
+                setConfirmExam(null);
+                if (cat) handleStartPreloadedExam(cat);
+              }}
+              leftIcon={<ShieldCheck className="w-4 h-4" />}
+            >
+              Begin Mock Test
+            </Button>
+          </div>
         </div>
-      )}
+      </Modal>
 
       {/* Generator Modal */}
       <ExamGeneratorModal

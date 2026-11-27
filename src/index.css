@@ -3,12 +3,28 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg-page: #F8FAFC;
+    --text-primary: #111827;
+  }
+
+  .dark {
+    --bg-page: #0B0F19;
+    --text-primary: #F8FAFC;
+  }
+
+  html {
+    color-scheme: light dark;
+  }
+
   body {
-    @apply font-sans selection:bg-indigo-500 selection:text-white;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    @apply font-sans antialiased selection:bg-brand-600 selection:text-white;
   }
 }
 
-/* Custom scrollbars for question lists and palette */
+/* Custom premium scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -19,7 +35,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
@@ -28,7 +44,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #94A3B8;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
@@ -37,7 +53,7 @@
 
 /* Exam Palette Button Shapes */
 .palette-btn {
-  @apply relative flex items-center justify-center font-semibold text-xs sm:text-sm rounded transition-all duration-150 select-none shadow-sm;
+  @apply relative flex items-center justify-center font-semibold text-xs sm:text-sm rounded-lg transition-all duration-150 select-none shadow-sm;
 }
 
 /* KaTeX custom overrides for clean embedding & mobile protection */
@@ -51,11 +67,11 @@
 }
 
 .katex {
-  font-size: 1.08em;
+  font-size: 1.05em;
   max-width: 100%;
 }
 
-/* Touch targets: 44px minimum touch height on mobile buttons and inputs */
+/* Touch targets: 44px minimum touch height on mobile buttons and inputs (WCAG 2.2 AA Target Size) */
 @media (max-width: 640px) {
   button:not(.compact-btn), 
   input[type="radio"] + label,

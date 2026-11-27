@@ -15,7 +15,7 @@ The following files constitute the core AI Question Generation Engine, Prompt En
 | `src/services/ai/aiService.ts` | `A9334D9A711896DD1E82397CEAF396F875D80F4F09B9C704EAE9E69B8D0B08A2` | Provider dispatcher, Gemini/OpenAI/Claude client calls, retry backoff (5s, 10s, 20s, 40s), model fallbacks, JSON parsing/sanitization |
 | `src/services/ai/examPrompts.ts` | `7994D1309250716226B06DE5EA43291D6DB0C29A4D05117A337DDF0921EFCF6F` | System instructions for Indian competitive exam setters (RRB, SSC, IBPS, WBPSC), JSON schemas, LaTeX notation guidelines |
 | `src/types/ai.ts` | `F5EEA7A617B0396FCFC42C9E937285D488F9E0D7C67FC196682DA4BD68A96393` | Type declarations for `AISettings`, `QuestionGenerationParams`, `OCRGenerationParams` |
-| `src/components/generator/ExamGeneratorModal.tsx` | `16B0453F05C3CCDC81DB34B03D6B2AAC8694948FFB604E3059E719EA53C313D4` | Generation modal UX, parameter collection (exam, count, duration, difficulty, topic), live progress countdown |
+| `src/components/generator/ExamGeneratorModal.tsx` | `AB2818FCA9258BA85F7EDBB22D941C0CC0AB06EDB0B6EBF200E53532CF655B1A` | Generation modal UX, parameter collection (exam, count, duration, difficulty, topic), live progress countdown, interactive question preview |
 | `src/services/ocr/documentParser.ts` | `D7E9573AA6A7DC9B234833516E03C130E847A199D93F7F7814586EDA4F90CDD1` | Browser-based PDF text extraction (`pdfjs-dist`) and image Data URL loader |
 
 ---
