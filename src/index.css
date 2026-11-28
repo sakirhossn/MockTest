@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-page: #F8FAFC;
+    --text-primary: #111827;
+  }
+
+  .dark {
+    --bg-page: #0B0F19;
+    --text-primary: #F8FAFC;
+  }
+
+  html {
+    color-scheme: light dark;
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    @apply font-sans antialiased selection:bg-brand-600 selection:text-white;
+  }
+}
+
+/* Custom premium scrollbars & color-scheme (Modern Web Baseline Standard) */
+:root {
+  color-scheme: light dark;
+  --scrollbar-thumb: #CBD5E1;
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.dark {
+  color-scheme: dark;
+  --scrollbar-thumb: #334155;
+  --scrollbar-track: transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: #334155;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+  }
+}
+
+/* Exam Palette Button Shapes */
+.palette-btn {
+  @apply relative flex items-center justify-center font-semibold text-xs sm:text-sm rounded-lg transition-all duration-150 select-none shadow-sm;
+}
+
+/* KaTeX custom overrides for clean embedding & mobile protection */
+.katex-display {
+  margin: 0.75em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex {
+  font-size: 1.05em;
+  max-width: 100%;
+}
+
+/* Touch targets: 44px minimum touch height on mobile buttons and inputs (WCAG 2.2 AA Target Size) */
+@media (max-width: 640px) {
+  button:not(.compact-btn), 
+  input[type="radio"] + label,
+  select {
+    min-height: 44px;
+  }
+}
+
+/* Respect user's motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print friendly rules */
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  header, nav, footer, .no-print, aside {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 12pt;
+  }
+  .avoid-break, .question-block, tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+}
