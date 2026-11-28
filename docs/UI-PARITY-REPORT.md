@@ -36,13 +36,13 @@ The previous implementation used a horizontal top navbar and a dark gradient mar
 Headless Chrome visual screenshots were captured under identical viewports for both the HTML reference prototype and the live production application:
 
 1. **Desktop 1440×900 Viewport**:
-   - Reference Screenshot: `docs/screenshots/reference_desktop_1440.png` (81,377 bytes)
-   - Live MockTest Screenshot: `docs/screenshots/mocktest_desktop_1440.png` (103,192 bytes)
+   - Reference Capture: `screenshots/reference_desktop_1440.png` (81,377 bytes, preserved in review artifacts)
+   - Live MockTest Capture: `screenshots/mocktest_desktop_1440.png` (103,192 bytes, preserved in review artifacts)
    - Verification: Identical 224px left sidebar, sticky topbar with search and avatar, indigo promo banner, 4 metric cards, Recharts performance curve, and subject accuracy progress bars.
 
 2. **Mobile 390×844 Viewport**:
-   - Reference Screenshot: `docs/screenshots/reference_mobile_390.png` (41,676 bytes)
-   - Live MockTest Screenshot: `docs/screenshots/mocktest_mobile_390.png` (47,867 bytes)
+   - Reference Capture: `screenshots/reference_mobile_390.png` (41,676 bytes, preserved in review artifacts)
+   - Live MockTest Capture: `screenshots/mocktest_mobile_390.png` (47,867 bytes, preserved in review artifacts)
    - Verification: Top navigation with hamburger button, 2×2 metric card grid, responsive hero stacking, zero horizontal overflow.
 
 ---
